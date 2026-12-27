@@ -6,6 +6,7 @@
 #include "core/ScreenManager.h"
 #include "core/SettingsManager.h"
 #include "face/FaceEngine.h"
+#include "focus/FocusTimers.h"
 #include "hardware/AudioManager.h"
 #include "hardware/DisplayManager.h"
 #include "hardware/PowerManager.h"
@@ -33,6 +34,7 @@ public:
     AppRegistry apps;
     ScreenManager screens;
     FaceEngine face;
+    FocusTimers timers;
 
     // Simulated until the homelab backend exists
     MockAssistantService assistant;

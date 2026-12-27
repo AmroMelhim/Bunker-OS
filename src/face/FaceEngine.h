@@ -6,7 +6,7 @@
 
 enum class Expression : uint8_t {
     Idle, Listening, Thinking, Speaking, Jamming, Sleeping, Waking, Happy, Confused, Annoyed,
-    Surprised, Error, Tired, LowBattery, Count
+    Surprised, Error, Tired, LowBattery, Focused, Count
 };
 
 const char* expressionName(Expression expression);
@@ -18,6 +18,7 @@ struct FaceInputs {
     bool speaking = false;
     bool thinking = false;
     bool music = false;
+    bool focused = false;       // A focus session is running
     bool lowBattery = false;
     bool maySleep = false;
     int levelPercent = 0;       // Microphone or speaker level

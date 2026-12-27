@@ -4,6 +4,8 @@
 
 #include <Arduino.h>
 
+#include "focus/FocusTimers.h"
+
 struct Settings {
     uint8_t volume = 60;
     bool muted = false;
@@ -11,6 +13,7 @@ struct Settings {
     uint8_t brightness = 100;
     bool idleMotion = true;      // Glances and yawns on the home screen
     uint8_t sleepMinutes = 2;    // 0 never sleeps
+    FocusLengths focus;
 };
 
 class SettingsManager {

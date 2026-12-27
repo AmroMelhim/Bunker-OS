@@ -9,7 +9,7 @@
 
 enum class AudioActivity : uint8_t { Idle, Recording, Playing, Monitoring };
 
-enum class Tone : uint8_t { Move, Select, Back, Adjust, Error, Startup, Test };
+enum class Tone : uint8_t { Move, Select, Back, Adjust, Error, Startup, Test, Chime };
 
 struct AudioSnapshot {
     AudioActivity activity = AudioActivity::Idle;

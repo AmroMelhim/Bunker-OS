@@ -6,7 +6,7 @@
 
 namespace ui {
 
-enum class Font : uint8_t { Small, Body, Title, Huge };
+enum class Font : uint8_t { Small, Body, Title, Huge, Clock };  // Clock has only digits and colons
 enum class Align : uint8_t { Left, Centre, Right };
 enum class Icon : uint8_t {
     Assistant, Home, Music, Notes, Calendar, Weather, Focus, Server, Tasks, Bell, Settings
@@ -38,6 +38,9 @@ void segmentedBar(Canvas& c, int x, int y, int w, int h, int percent, int segmen
                   uint16_t colour = theme::kOrange);
 // The speaker volume, grey while muted.
 void volumeBar(Canvas& c, int x, int y, int w, int h);
+// A circle of 60 segments, lit between two points given as 0 to 1, clockwise from the top.
+void ring(Canvas& c, int cx, int cy, int radius, int thickness, float from, float to,
+          uint16_t colour);
 void toggle(Canvas& c, int x, int y, bool on);
 // Fits a 30 x 30 pixel box at scale 1.
 void icon(Canvas& c, Icon icon, int cx, int cy, float scale, uint16_t colour, uint16_t background);

@@ -81,6 +81,8 @@ void ScreenManager::handle(InputEvent event)
         _volume.onInput(event);
     } else if (_voice.isOpen()) {
         _voice.onInput(event);
+    } else if (_alert.visible()) {
+        _alert.onInput(event);
     } else if (event == InputEvent::BackLongPressed) {
         os().sound(Tone::Back);
         _volume.close();
@@ -97,6 +99,9 @@ void ScreenManager::update(uint32_t now)
 {
     _stack.back()->update(now);
     _voice.update(now);
+    if (_alert.update(now, _voice.isOpen())) {
+        _dirty = true;
+    }
     if (_volume.update(now)) {
         _dirty = true;
     }
@@ -120,6 +125,8 @@ void ScreenManager::render(Canvas& c, uint32_t now)
     c.fillSprite(theme::kBackground);
     if (_voice.isOpen()) {
         _voice.render(c);
+    } else if (_alert.visible()) {
+        _alert.render(c);
     } else {
         _stack.back()->render(c);
     }

@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.3.1";
+constexpr char kVersion[] = "0.4.0";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -32,6 +32,11 @@ constexpr float kMaxOutputLevel = 0.85f;  // Full volume. The speaker distorts a
 constexpr uint32_t kAssistantTimeoutMs = 10000;
 constexpr uint32_t kNotesSeconds = 180;  // Recording time shared by all notes, 32 KB a second
 constexpr uint32_t kVolumeOverlayMs = 1500;
+
+// Alerts for finished timers
+constexpr int kAlertChimes = 20;  // Then the alert stays on the screen in silence
+constexpr uint32_t kAlertChimeEveryMs = 3000;
+constexpr uint32_t kAlertGuardMs = 500;  // Ignores presses right after it appears
 
 // Settings
 constexpr uint32_t kSaveDelayMs = 1500;

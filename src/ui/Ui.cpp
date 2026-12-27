@@ -19,6 +19,7 @@ void selectFont(Canvas& c, Font font)
         case Font::Body: c.setFreeFont(&FreeMonoBold9pt7b); break;
         case Font::Title: c.setFreeFont(&FreeMonoBold12pt7b); break;
         case Font::Huge: c.setFreeFont(&FreeMonoBold24pt7b); break;
+        case Font::Clock: c.setTextFont(7); break;
     }
 }
 
@@ -178,6 +179,37 @@ void volumeBar(Canvas& c, int x, int y, int w, int h)
     const Settings& values = os().settings.get();
     segmentedBar(c, x, y, w, h, values.volume, config::kVolumeSegments,
                  values.muted ? kTextMuted : kOrange);
+}
+
+void ring(Canvas& c, int cx, int cy, int radius, int thickness, float from, float to,
+          uint16_t colour)
+{
+    constexpr int kSegments = 60;
+    constexpr float kTurn = 2.0f * static_cast<float>(M_PI);
+    const int first = static_cast<int>(from * kSegments);
+    const int last = static_cast<int>(ceilf(to * kSegments));
+    const float middle = radius - thickness / 2.0f;
+    for (int y = -radius - 1; y <= radius + 1; ++y) {
+        for (int x = -radius - 1; x <= radius + 1; ++x) {
+            const float distance = sqrtf(static_cast<float>(x * x + y * y));
+            const float edge = thickness / 2.0f - fabsf(distance - middle);
+            if (edge <= -0.5f) {
+                continue;
+            }
+            // Clockwise from the top, in segments
+            float at = atan2f(x, -y) / kTurn;
+            at = (at < 0.0f ? at + 1.0f : at) * kSegments;
+            const int segment = min(static_cast<int>(at), kSegments - 1);
+            const float inside = at - segment;
+            const float gap = min(inside, 1.0f - inside) * kTurn * distance / kSegments - 0.9f;
+            const float alpha = min(1.0f, min(edge, gap) + 0.5f);
+            if (alpha > 0.03f) {
+                const uint16_t base = segment >= first && segment < last ? colour : kPanelAlt;
+                c.drawPixel(cx + x, cy + y,
+                            c.alphaBlend(static_cast<uint8_t>(alpha * 255.0f), base, kBackground));
+            }
+        }
+    }
 }
 
 void toggle(Canvas& c, int x, int y, bool on)

@@ -2,13 +2,14 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-Version 0.3.1 has the core of the operating system:
+Version 0.4.0 has the core of the operating system:
 
-- Animated face with 14 expressions that reacts to what the robot is doing
+- Animated face with 15 expressions that reacts to what the robot is doing
 - App launcher, settings and hardware diagnostics
 - Global speaker volume, sounds and saved settings
 - Hold-to-talk voice assistant, with simulated replies for now
 - Voice notes recorded in several takes
+- Focus sessions with breaks, a timer and a stopwatch
 
 There is no backend yet. The assistant answers with robot babble and says that the reply is simulated. Notes are not turned into text, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
 
@@ -74,6 +75,8 @@ While the assistant is open, red cancels at any point, green repeats the reply, 
 
 In a voice note, hold orange to record a part, release to pause, and hold again to add another. The knob picks a part and plays it. Green saves. Red asks whether to save or discard. Holding red goes home and keeps the note as a draft. All notes together can hold 3 minutes.
 
+In Focus, the focus session, the timer and the stopwatch run independently and keep running in other apps. Turn the knob to set the time and press it to start or pause. Green resets a paused clock. A break follows each focus session, and a long break follows every fourth one. When a clock finishes, the robot chimes for up to a minute and shows an alert over any screen; during a recording or an assistant reply the alert waits. The lengths are saved, but running clocks are lost when the robot restarts.
+
 To test the microphone and speaker with your own voice, open Settings > Diagnostics > Record + play.
 
 ## Power indicator
@@ -91,10 +94,11 @@ No battery is fitted yet, so the battery level is a fixed placeholder. After fit
 | `src/hardware` | Display, audio and power |
 | `src/services` | Interfaces to the future backend, with simulated versions |
 | `src/notes` | Note storage and recording |
+| `src/focus` | Focus session, timer and stopwatch |
 | `src/face` | Face engine: expressions, transitions and idle behaviour |
-| `src/ui` | Drawing components, volume and voice overlays |
+| `src/ui` | Drawing components, volume, voice and alert overlays |
 | `src/screens` | One class per screen |
-| `test` | Host tests for input and note storage: `pio test -e native` |
+| `test` | Host tests for input, note storage and timers: `pio test -e native` |
 
 To add an app, write a class derived from `Screen` (`src/core/Screen.h`) and add an entry to `src/core/Apps.cpp`. The launcher, pages and navigation pick it up.
 

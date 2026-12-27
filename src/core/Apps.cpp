@@ -1,6 +1,7 @@
 // The application list, in launcher order.
 #include "core/AppRegistry.h"
 #include "screens/AssistantScreen.h"
+#include "screens/FocusScreens.h"
 #include "screens/NotesScreens.h"
 #include "screens/SettingsScreen.h"
 
@@ -25,7 +26,7 @@ void registerApps(AppRegistry& registry)
         {"notes", "NOTES", Icon::Notes, "", 0, make<NotesScreen>},
         {"calendar", "CALENDAR", Icon::Calendar, "Today's events and reminders.", 4, nullptr},
         {"weather", "WEATHER", Icon::Weather, "Current weather and forecast.", 4, nullptr},
-        {"focus", "FOCUS", Icon::Focus, "Focus sessions and timers.", 4, nullptr},
+        {"focus", "FOCUS", Icon::Focus, "", 0, make<FocusScreen>},
         {"homelab", "HOMELAB", Icon::Server, "Server and service status.", 4, nullptr},
         {"tasks", "TASKS", Icon::Tasks, "Your to-do list.", 4, nullptr},
         {"notifications", "ALERTS", Icon::Bell, "Notification history.", 4, nullptr},

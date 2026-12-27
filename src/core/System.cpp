@@ -21,6 +21,7 @@ void System::begin()
     drawBootLogo();
     const bool settingsOk = settings.begin();
     display.setBrightness(settings.get().brightness);
+    timers.configure(settings.get().focus);
     bootStep("DISPLAY", displayOk);
     bootStep("SETTINGS", settingsOk);
     bootStep("MEMORY", psramFound());
@@ -106,6 +107,7 @@ void System::loop()
     settings.update(now);
     assistant.update(now);
     notes.update(now);
+    timers.update(now);
     screens.update(now);
     if (active) {
         face.noteActivity(now);
@@ -133,6 +135,7 @@ void System::updateFace(uint32_t now)
     if (inputs.listening || inputs.speaking || inputs.thinking) {
         face.noteActivity(now);
     }
+    inputs.focused = timers.focusing();
     inputs.levelPercent = sound.level.levelPercent;
     inputs.lowBattery =
         !power.batteryIsPlaceholder() && power.batteryPercent() <= config::kLowBatteryPercent;
@@ -161,6 +164,7 @@ void System::applySettings(const Settings& values)
     settings.set(values);
     audio.setVolume(values.volume, values.muted);
     display.setBrightness(values.brightness);
+    timers.configure(values.focus);
 }
 
 void System::restart()

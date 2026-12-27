@@ -53,11 +53,22 @@ void HomeScreen::render(Canvas& c)
 
 void HomeScreen::renderStatus(Canvas& c)
 {
-    const uint32_t seconds = millis() / 1000;
+    // A running focus session or timer takes the place of the uptime.
+    const FocusTimers& timers = os().timers;
+    const bool session = timers.session().state() == ClockState::Running;
+    const char* title = "UPTIME";
     char value[24];
-    snprintf(value, sizeof(value), "%02u:%02u:%02u", static_cast<unsigned>(seconds / 3600),
-             static_cast<unsigned>(seconds / 60 % 60), static_cast<unsigned>(seconds % 60));
-    ui::text(c, "UPTIME", 160, 48, ui::Font::Small, kTextMuted, ui::Align::Centre);
+    if (session || timers.timer().state() == ClockState::Running) {
+        const uint32_t left = (session ? timers.session() : timers.timer()).shownSeconds();
+        title = !session ? "TIMER" : timers.phase() == FocusPhase::Focus ? "FOCUS" : "BREAK";
+        snprintf(value, sizeof(value), "%u:%02u", static_cast<unsigned>(left / 60),
+                 static_cast<unsigned>(left % 60));
+    } else {
+        const uint32_t seconds = millis() / 1000;
+        snprintf(value, sizeof(value), "%02u:%02u:%02u", static_cast<unsigned>(seconds / 3600),
+                 static_cast<unsigned>(seconds / 60 % 60), static_cast<unsigned>(seconds % 60));
+    }
+    ui::text(c, title, 160, 48, ui::Font::Small, kTextMuted, ui::Align::Centre);
     ui::text(c, value, 160, 86, ui::Font::Huge, kOrange, ui::Align::Centre);
     c.drawFastHLine(20, 100, 280, kBorder);
     ui::text(c, "SERVER", 20, 118, ui::Font::Small, kTextMuted);

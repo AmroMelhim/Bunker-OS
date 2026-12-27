@@ -34,7 +34,7 @@ const char* expressionName(Expression expression)
 {
     static const char* const kNames[] = {"IDLE",     "LISTENING", "THINKING", "SPEAKING", "JAMMING",
                                          "SLEEPING", "WAKING",    "HAPPY",    "CONFUSED", "ANNOYED",
-                                         "SURPRISED", "ERROR",    "TIRED",    "LOW BATTERY"};
+                                         "SURPRISED", "ERROR",    "TIRED",    "LOW BATTERY", "FOCUSED"};
     return expression < Expression::Count ? kNames[static_cast<int>(expression)] : "";
 }
 
@@ -83,6 +83,7 @@ Expression FaceEngine::choose(uint32_t now, const FaceInputs& inputs)
         return Expression::Sleeping;
     }
     if (inputs.lowBattery) return Expression::LowBattery;
+    if (inputs.focused) return Expression::Focused;
     return Expression::Idle;
 }
 
@@ -238,6 +239,14 @@ FaceEngine::Pose FaceEngine::target(uint32_t now, const FaceInputs& inputs)
             left.y = right.y = 5.0f;
             pose.mouthCurve = -3.0f;
             pose.mouthWidth = 0.8f;
+            break;
+
+        case Expression::Focused:
+            // Narrowed eyes on the work, drifting slowly as if reading
+            left.lid = right.lid = 0.36f;
+            left.x = right.x = sinf(t * 0.7f) * 5.0f;
+            left.y = right.y = 3.0f;
+            pose.mouthWidth = 0.7f;
             break;
 
         case Expression::Count:

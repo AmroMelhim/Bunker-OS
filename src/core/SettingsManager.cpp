@@ -21,6 +21,16 @@ bool SettingsManager::begin()
             constrain(store.getUChar("bright", _values.brightness), config::kMinBrightness, 100);
         _values.idleMotion = store.getBool("motion", _values.idleMotion);
         _values.sleepMinutes = store.getUChar("sleep", _values.sleepMinutes);
+        using namespace focus_steps;
+        FocusLengths& focus = _values.focus;
+        focus.focusMinutes =
+            constrain(store.getUChar("focus", focus.focusMinutes), 1, kFocusMinutes.maximum);
+        focus.breakMinutes =
+            constrain(store.getUChar("break", focus.breakMinutes), 1, kBreakMinutes.maximum);
+        focus.longBreakMinutes =
+            constrain(store.getUChar("longbreak", focus.longBreakMinutes), 1, kBreakMinutes.maximum);
+        focus.timerSeconds = constrain(store.getUShort("timer", focus.timerSeconds),
+                                       kTimerSeconds.fineStep, kTimerSeconds.maximum);
     }
     _saved = _values;
     return _ready;
@@ -52,5 +62,13 @@ void SettingsManager::flush()
     if (_values.brightness != _saved.brightness) store.putUChar("bright", _values.brightness);
     if (_values.idleMotion != _saved.idleMotion) store.putBool("motion", _values.idleMotion);
     if (_values.sleepMinutes != _saved.sleepMinutes) store.putUChar("sleep", _values.sleepMinutes);
+    const FocusLengths& focus = _values.focus;
+    const FocusLengths& saved = _saved.focus;
+    if (focus.focusMinutes != saved.focusMinutes) store.putUChar("focus", focus.focusMinutes);
+    if (focus.breakMinutes != saved.breakMinutes) store.putUChar("break", focus.breakMinutes);
+    if (focus.longBreakMinutes != saved.longBreakMinutes) {
+        store.putUChar("longbreak", focus.longBreakMinutes);
+    }
+    if (focus.timerSeconds != saved.timerSeconds) store.putUShort("timer", focus.timerSeconds);
     _saved = _values;
 }
