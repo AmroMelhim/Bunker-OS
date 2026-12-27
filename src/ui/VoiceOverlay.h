@@ -3,7 +3,9 @@
 #pragma once
 
 #include "core/InputManager.h"
+#include "face/FaceEngine.h"
 #include "hardware/DisplayManager.h"
+#include "services/AssistantError.h"
 
 class VoiceOverlay {
 public:
@@ -17,14 +19,18 @@ public:
     void replay();  // Speaks the last reply again
 
 private:
-    enum class Phase : uint8_t { Closed, Listening, Thinking, Speaking };
+    enum class Phase : uint8_t { Closed, Listening, Thinking, Speaking, Reading };
 
     void close();
-    void fail(const char* message);
+    void fail(const char* message, Expression expression = Expression::Error);
+    void fail(AssistantError error);
+    uint32_t readingMs() const;
     void speak();
 
     Phase _phase = Phase::Closed;
     uint32_t _ticket = 0;
     uint32_t _errorsBefore = 0;
     uint32_t _submittedAt = 0;
+    uint32_t _timeoutMs = 0;
+    uint32_t _readingAt = 0;  // For an answer without sound
 };

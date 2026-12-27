@@ -72,7 +72,7 @@ void HomeScreen::renderStatus(Canvas& c)
     ui::text(c, value, 160, 86, ui::Font::Huge, kOrange, ui::Align::Centre);
     c.drawFastHLine(20, 100, 280, kBorder);
     ui::text(c, "SERVER", 20, 118, ui::Font::Small, kTextMuted);
-    ui::text(c, "OFFLINE MODE", 20, 136, ui::Font::Body, kText);
+    ui::text(c, networkStateText(os().network.status()), 20, 136, ui::Font::Body, kText);
     ui::text(c, "POWER", 300, 118, ui::Font::Small, kTextMuted, ui::Align::Right);
     ui::text(c, os().power.usbPresent() ? "USB" : "BATTERY", 300, 136, ui::Font::Body, kText,
              ui::Align::Right);

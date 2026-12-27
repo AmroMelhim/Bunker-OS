@@ -52,39 +52,66 @@ void text(Canvas& c, const char* value, int x, int y, Font font, uint16_t colour
     c.drawString(value, x, y);
 }
 
+namespace {
+
+// Takes the next line of whole words that fits and returns the text after it.
+const char* takeLine(Canvas& c, const char* value, int width, Font font, char (&line)[64])
+{
+    size_t length = 0;  // Longest run of whole words that fits
+    for (size_t end = 1; end < sizeof(line); ++end) {
+        const char next = value[end];
+        if (next != ' ' && next != '\0') {
+            continue;
+        }
+        memcpy(line, value, end);
+        line[end] = '\0';
+        if (length > 0 && textWidth(c, line, font) > width) {
+            break;
+        }
+        length = end;
+        if (next == '\0') {
+            break;
+        }
+    }
+    if (length == 0) {
+        length = min(strlen(value), sizeof(line) - 1);
+    }
+    memcpy(line, value, length);
+    line[length] = '\0';
+    value += length;
+    while (*value == ' ') {
+        ++value;
+    }
+    return value;
+}
+
+}  // namespace
+
 void wrappedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
                  int maxLines, Font font, uint16_t colour)
 {
     char line[64];
     while (*value != '\0' && maxLines-- > 0) {
-        size_t length = 0;  // Longest run of whole words that fits
-        for (size_t end = 1; end < sizeof(line); ++end) {
-            const char next = value[end];
-            if (next != ' ' && next != '\0') {
-                continue;
-            }
-            memcpy(line, value, end);
-            line[end] = '\0';
-            if (length > 0 && textWidth(c, line, font) > width) {
-                break;
-            }
-            length = end;
-            if (next == '\0') {
-                break;
-            }
-        }
-        if (length == 0) {
-            length = min(strlen(value), sizeof(line) - 1);
-        }
-        memcpy(line, value, length);
-        line[length] = '\0';
+        value = takeLine(c, value, width, font, line);
         text(c, line, cx, y, font, colour, Align::Centre, width);
         y += lineHeight;
-        value += length;
-        while (*value == ' ') {
-            ++value;
-        }
     }
+}
+
+void pagedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
+               int linesPerPage, Font font, uint16_t colour, float progress)
+{
+    char line[64];
+    int lines = 0;
+    for (const char* rest = value; *rest != '\0'; ++lines) {
+        rest = takeLine(c, rest, width, font, line);
+    }
+    const int pages = (lines + linesPerPage - 1) / linesPerPage;
+    const int page = constrain(static_cast<int>(progress * pages), 0, max(pages - 1, 0));
+    for (int skip = page * linesPerPage; skip > 0; --skip) {
+        value = takeLine(c, value, width, font, line);
+    }
+    wrappedText(c, value, cx, y, width, lineHeight, linesPerPage, font, colour);
 }
 
 void formatTime(char* out, size_t size, uint32_t samples)
@@ -121,10 +148,36 @@ void battery(Canvas& c)
     }
 }
 
+void wifi(Canvas& c)
+{
+    const NetworkStatus status = os().network.status();
+    if (status.problem == AssistantError::NotSetUp) {
+        return;
+    }
+    const uint16_t colour = status.problem == AssistantError::None         ? kTextDim
+                            : status.problem == AssistantError::Connecting ? kTextMuted
+                                                                           : kRed;
+    constexpr int kX = 270;
+    constexpr int kY = 17;
+    c.fillRect(kX - 1, kY - 2, 3, 3, colour);
+    // Two arcs, each a quarter circle around the dot
+    for (int y = -13; y <= 0; ++y) {
+        for (int x = -10; x <= 10; ++x) {
+            const float distance = sqrtf(static_cast<float>(x * x + y * y));
+            const bool arc = (distance >= 5.5f && distance < 7.6f) ||
+                             (distance >= 10.5f && distance < 12.6f);
+            if (arc && abs(x) <= -y) {
+                c.drawPixel(kX + x, kY + y, colour);
+            }
+        }
+    }
+}
+
 void statusBar(Canvas& c, const char* title)
 {
     os().face.drawMini(c, 18, 11, kBackground);
-    text(c, title, 40, 16, Font::Body, kText, Align::Left, 235);
+    text(c, title, 40, 16, Font::Body, kText, Align::Left, 215);
+    wifi(c);
     battery(c);
 }
 

@@ -48,6 +48,7 @@ void LauncherScreen::render(Canvas& c)
     const int x = ui::keyHint(c, 6, 16, ui::Key::Red, "HOME");
     ui::keyHint(c, x + 12, 16, ui::Key::Knob, "OPEN");
     os().face.drawMini(c, 160, 11, kBackground);
+    ui::wifi(c);
     ui::battery(c);
 
     for (int i = 0; i < kPerPage; ++i) {

@@ -4,14 +4,17 @@
 #include "core/System.h"
 #include "screens/ConfirmScreen.h"
 #include "screens/DiagnosticsScreens.h"
+#include "screens/NetworkScreen.h"
 
 using namespace theme;
 
 namespace {
-enum Row { kVolume, kMute, kSounds, kBrightness, kMotion, kSleep, kDiagnostics, kSystemInfo, kRestart, kRowCount };
+enum Row { kVolume, kMute, kSounds, kBrightness, kMotion, kSleep, kNetwork, kDiagnostics,
+           kSystemInfo, kRestart, kRowCount };
 const char* const kLabels[kRowCount] = {"SPEAKER VOLUME", "MUTE",       "UI SOUNDS",
                                         "BRIGHTNESS",     "IDLE MOTION", "SLEEP AFTER",
-                                        "DIAGNOSTICS",    "SYSTEM INFO", "RESTART"};
+                                        "NETWORK",        "DIAGNOSTICS", "SYSTEM INFO",
+                                        "RESTART"};
 const uint8_t kSleepChoices[] = {0, 1, 2, 5, 10};
 
 uint8_t nextSleepChoice(uint8_t current)
@@ -93,6 +96,9 @@ void SettingsScreen::activate()
             values.sleepMinutes = nextSleepChoice(values.sleepMinutes);
             os().applySettings(values);
             break;
+        case kNetwork:
+            screens.push(std::unique_ptr<Screen>(new NetworkScreen()));
+            break;
         case kDiagnostics:
             screens.push(std::unique_ptr<Screen>(new DiagnosticsScreen()));
             break;
@@ -121,7 +127,7 @@ void SettingsScreen::render(Canvas& c)
         } else if (row == kSleep) {
             snprintf(value, sizeof(value), values.sleepMinutes == 0 ? "NEVER" : "%d MIN",
                      values.sleepMinutes);
-        } else if (row == kDiagnostics || row == kSystemInfo) {
+        } else if (row == kNetwork || row == kDiagnostics || row == kSystemInfo) {
             snprintf(value, sizeof(value), ">");
         }
         ui::listRow(c, i, selected, kLabels[row], value);

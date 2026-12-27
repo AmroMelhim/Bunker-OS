@@ -23,12 +23,18 @@ enum class Key : uint8_t { Red, Knob, Green };
 int keyHint(Canvas& c, int x, int baseline, Key key, const char* label);
 // Battery symbol in the top-right corner, with a bolt while USB is connected.
 void battery(Canvas& c);
-// Tiny live eyes, the title and the battery.
+// Wi-Fi symbol next to it: grey when connected, red without Wi-Fi or server. Not drawn before
+// the network is set up.
+void wifi(Canvas& c);
 // Centred lines broken at spaces. y is the first baseline.
 void wrappedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
                  int maxLines, Font font, uint16_t colour);
+// The same for longer text, in pages. progress from 0 to 1 picks the page.
+void pagedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
+               int linesPerPage, Font font, uint16_t colour, float progress);
 // Minutes and seconds, for example 1:07.
 void formatTime(char* out, size_t size, uint32_t samples);
+// Tiny live eyes, the title, Wi-Fi and the battery.
 void statusBar(Canvas& c, const char* title);
 // Any hint may be nullptr. Left is the red button, centre the knob, right the green button.
 void footer(Canvas& c, const char* red, const char* knob, const char* green);

@@ -31,6 +31,7 @@ void System::begin()
     bootStep("AUDIO", audio.begin());
     registerApps(apps);
     bootStep("VOICE", beginVoice());
+    bootStep("NETWORK", network.begin());
     sound(Tone::Startup);
 
     Serial.printf("Bunker OS %s: PSRAM %u KB, free heap %u KB, supply %d mV\n", config::kVersion,
@@ -73,7 +74,7 @@ void System::drawBootLogo()
 // Shows the real result of one startup step. A failed step stays listed in red.
 void System::bootStep(const char* stage, bool ok)
 {
-    constexpr int kSteps = 6;
+    constexpr int kSteps = 7;
     ++_bootStep;
     Serial.printf("BOOT %s: %s\n", stage, ok ? "OK" : "FAILED");
     Canvas& c = display.canvas();
@@ -82,7 +83,7 @@ void System::bootStep(const char* stage, bool ok)
     }
     const int column = (_bootStep - 1) % 3;
     const int x = 20 + column * 97;
-    const int y = 114 + (_bootStep - 1) / 3 * 17;
+    const int y = 107 + (_bootStep - 1) / 3 * 15;
     ui::text(c, stage, x, y, ui::Font::Small, theme::kTextDim);
     ui::text(c, ok ? "OK" : "FAIL", x + 86, y, ui::Font::Small, ok ? theme::kOrange : theme::kRed,
              ui::Align::Right);
@@ -105,6 +106,7 @@ void System::loop()
     const uint32_t now = millis();
     power.update(now);
     settings.update(now);
+    console.update();
     assistant.update(now);
     notes.update(now);
     timers.update(now);

@@ -4,14 +4,16 @@
 #include "core/AppRegistry.h"
 #include "core/InputManager.h"
 #include "core/ScreenManager.h"
+#include "core/SerialConsole.h"
 #include "core/SettingsManager.h"
 #include "face/FaceEngine.h"
 #include "focus/FocusTimers.h"
 #include "hardware/AudioManager.h"
 #include "hardware/DisplayManager.h"
 #include "hardware/PowerManager.h"
+#include "network/NetworkManager.h"
 #include "notes/NoteSession.h"
-#include "services/AssistantService.h"
+#include "services/NetworkAssistant.h"
 #include "services/NotesService.h"
 
 class System {
@@ -36,8 +38,11 @@ public:
     FaceEngine face;
     FocusTimers timers;
 
-    // Simulated until the homelab backend exists
-    MockAssistantService assistant;
+    NetworkManager network;
+    SerialConsole console{network};
+    NetworkAssistant assistant{network};
+
+    // Simulated until the backend stores notes
     MockNotesService notesService;
     NoteSession notes{notesService};
 

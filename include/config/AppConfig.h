@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.4.0";
+constexpr char kVersion[] = "0.5.0";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -29,9 +29,17 @@ constexpr uint32_t kReleaseTrimMs = 120;
 constexpr int kVolumeStep = 10;
 constexpr int kVolumeSegments = 100 / kVolumeStep;
 constexpr float kMaxOutputLevel = 0.85f;  // Full volume. The speaker distorts above this
-constexpr uint32_t kAssistantTimeoutMs = 10000;
+constexpr uint32_t kMaxReplySeconds = 20;  // The server sends no more than this
+constexpr uint32_t kAssistantTimeoutMs = 30000;
+constexpr uint32_t kModelLoadTimeoutMs = 100000;  // While the server still loads its AI model
 constexpr uint32_t kNotesSeconds = 180;  // Recording time shared by all notes, 32 KB a second
 constexpr uint32_t kVolumeOverlayMs = 1500;
+
+// Network
+constexpr uint32_t kWifiRetryMs = 15000;
+constexpr uint32_t kServerCheckMs = 30000;       // While everything works
+constexpr uint32_t kServerRetryMs = 10000;       // While it doesn't
+constexpr uint32_t kAnswerPollMs = 350;
 
 // Alerts for finished timers
 constexpr int kAlertChimes = 20;  // Then the alert stays on the screen in silence

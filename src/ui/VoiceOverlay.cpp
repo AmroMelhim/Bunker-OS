@@ -12,6 +12,14 @@ void VoiceOverlay::onVoice(bool pressed)
             os().screens.toast("AUDIO UNAVAILABLE");
             return;
         }
+        const AssistantError problem = os().assistant.unavailable();
+        if (problem != AssistantError::None) {
+            os().assistant.cancel();
+            audio.cancel();
+            os().network.retry();
+            fail(problem);
+            return;
+        }
         os().assistant.cancel();  // Speaking again replaces the request or reply in progress
         _errorsBefore = audio.snapshot().errorCount;
         _ticket = audio.startRecording(os().voiceBuffer, os().voiceCapacity);
@@ -51,12 +59,24 @@ void VoiceOverlay::close()
     os().screens.invalidate();
 }
 
-void VoiceOverlay::fail(const char* message)
+void VoiceOverlay::fail(const char* message, Expression expression)
 {
     close();
-    os().face.react(Expression::Error, 3000);
+    os().face.react(expression, 3000);
     os().sound(Tone::Error);
     os().screens.toast(message);
+}
+
+void VoiceOverlay::fail(AssistantError error)
+{
+    fail(assistantErrorText(error),
+         error == AssistantError::NoSpeech ? Expression::Confused : Expression::Error);
+}
+
+// About as long as it takes to read the answer.
+uint32_t VoiceOverlay::readingMs() const
+{
+    return 3000 + strlen(os().assistant.reply().text) * 60;
 }
 
 bool VoiceOverlay::canReplay() const { return os().assistant.reply().samples > 0; }
@@ -101,19 +121,25 @@ void VoiceOverlay::update(uint32_t now)
             }
             os().assistant.submit(os().voiceBuffer, audio.finishedSamples);
             _submittedAt = now;
+            _timeoutMs = os().assistant.timeoutMs();
             _phase = Phase::Thinking;
             break;
 
         case Phase::Thinking:
             if (os().assistant.state() == RequestState::Success) {
-                speak();
+                if (canReplay()) {
+                    speak();
+                } else {
+                    _readingAt = now;
+                    _phase = Phase::Reading;
+                }
             } else if (os().assistant.state() == RequestState::Failure) {
                 os().assistant.cancel();
-                fail("ASSISTANT ERROR");
+                fail(os().assistant.reply().error);
             } else if (static_cast<int32_t>(now - _submittedAt) >=
-                       static_cast<int32_t>(config::kAssistantTimeoutMs)) {
+                       static_cast<int32_t>(_timeoutMs)) {
                 os().assistant.cancel();
-                fail("NO ANSWER: TIMED OUT");
+                fail(AssistantError::TimedOut);
             }
             break;
 
@@ -121,6 +147,12 @@ void VoiceOverlay::update(uint32_t now)
             if (audio.activity == AudioActivity::Idle) {
                 close();
                 os().face.react(Expression::Happy, 1800);
+            }
+            break;
+
+        case Phase::Reading:
+            if (static_cast<int32_t>(now - _readingAt) >= static_cast<int32_t>(readingMs())) {
+                close();
             }
             break;
 
@@ -146,13 +178,25 @@ void VoiceOverlay::render(Canvas& c)
         ui::footer(c, "CANCEL", "RELEASE TO SEND", nullptr);
     } else if (_phase == Phase::Thinking) {
         ui::statusBar(c, "THINKING");
-        os().face.draw(c, 160, 74, 1.0f, kBackground);
+        const char* question = os().assistant.reply().question;
+        const char* note = question[0] != '\0' ? question
+                           : _timeoutMs > config::kAssistantTimeoutMs
+                               ? "Loading the AI model. This can take a minute."
+                               : "";
+        os().face.draw(c, 160, 58, 0.85f, kBackground);
+        ui::wrappedText(c, note, 160, 126, 300, 16, 2, ui::Font::Small, kTextDim);
         ui::footer(c, "CANCEL", nullptr, nullptr);
     } else {
-        const AssistantReply& reply = os().assistant.reply();
-        ui::statusBar(c, reply.simulated ? "SIMULATED REPLY" : "SPEAKING");
+        const bool speaking = _phase == Phase::Speaking;
+        const float progress =
+            !speaking ? static_cast<float>(millis() - _readingAt) / readingMs()
+            : audio.lengthSamples > 0
+                ? static_cast<float>(audio.positionSamples) / audio.lengthSamples
+                : 0.0f;
+        ui::statusBar(c, speaking ? "SPEAKING" : "ANSWER");
         os().face.draw(c, 160, 58, 0.85f, kBackground);
-        ui::wrappedText(c, reply.text, 160, 126, 300, 16, 2, ui::Font::Small, kText);
-        ui::footer(c, "STOP", nullptr, "REPLAY");
+        ui::pagedText(c, os().assistant.reply().text, 160, 126, 300, 16, 2, ui::Font::Small, kText,
+                      progress);
+        ui::footer(c, "STOP", nullptr, speaking ? "REPLAY" : nullptr);
     }
 }

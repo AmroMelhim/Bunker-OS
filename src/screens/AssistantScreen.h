@@ -1,4 +1,4 @@
-// The assistant's own page: how to use it, the last reply, and the simulator's test options.
+// The assistant's own page: how to use it, whether it can answer, and the last question.
 #pragma once
 
 #include "core/Screen.h"
