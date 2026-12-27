@@ -2,13 +2,14 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-This is the starting point. It currently contains the working hardware layer:
+Version 0.2.1 has the core of the operating system:
 
-- Live microphone level meter and signal history
-- 3-second voice recording with playback through the speaker
-- Test screen for the orange button and the rotary encoder
+- Animated face with 14 expressions that reacts to what the robot is doing
+- App launcher, settings and hardware diagnostics
+- Global speaker volume, sounds and saved settings
+- Hold-to-talk recorder that plays your message back
 
-The robot's face, navigation, apps and backend are not built yet.
+The assistant, the apps and the backend are not built yet. Their launcher tiles say so.
 
 ## Hardware
 
@@ -32,13 +33,15 @@ The touch version won't work with this wiring, because its touch controller uses
 | Encoder | B | 1 |
 | Encoder | Push switch | 10 |
 | Orange button | Signal | 21 |
-| Built-in button | Record | 14 |
+| Green button | Built-in user button | 14 |
+| Red button | Built-in BOOT button | 0 |
+| Supply voltage | Built-in divider | 4 |
 
 Buttons and the encoder connect to GND and use the internal pull-ups. The microphone's L/R pin also goes to GND. Connect the speaker across the amplifier's two outputs, not to ground.
 
-Turning the encoder right raises the value and turning it left lowers it.
+Never use GPIO 2: it is faulty on this robot.
 
-Pins are defined in `include/pin_config.h`. The display's pins are also in `include/display_setup.h`, which configures the display library.
+Pins are defined in `include/config/Pins.h`. The display's pins are in `include/display_setup.h`, which configures the display library.
 
 ## Build and upload
 
@@ -52,12 +55,43 @@ pio device monitor
 
 If the board isn't found, add `--upload-port` or `--port` with its port, such as `COM10`.
 
+If the upload can't connect, hold the red (BOOT) button, press RESET, release BOOT and try again.
+
 ## Controls
 
 | Control | Action |
 |---|---|
-| Built-in button (GPIO 14) | Record 3 seconds, then play it back |
-| Orange button or encoder | Open the input test screen, which closes after 5 seconds without input |
+| Turn the knob | Move the selection. On the home screen, change the volume |
+| Press the knob | Select. On the home screen, open the apps menu |
+| Hold the knob | Speaker volume, from any screen |
+| Red | Back. While the volume bar is open, mute or unmute |
+| Hold red | Home |
+| Green | The action shown at the bottom right. On the home screen, switch between the face and the status page |
+| Hold orange | Record up to 10 seconds. Release to hear it |
+
+## Power indicator
+
+The bolt on the battery symbol means the board has USB power. The board senses one voltage: the rail that powers it. That shows whether USB is connected, and the battery's voltage when it isn't. The charger's status goes only to the red LED on the board, so the firmware can't tell charging from full, or see whether a battery is attached while USB is connected.
+
+No battery is fitted yet, so the battery level is a fixed placeholder. After fitting one, set `kBatteryFitted` in `include/config/AppConfig.h`.
+
+## Code
+
+| Folder | Contents |
+|---|---|
+| `include/config` | Pins, timings and other tunable values |
+| `src/core` | Input events, navigation, app list, settings, startup |
+| `src/hardware` | Display, audio and power |
+| `src/face` | Face engine: expressions, transitions and idle behaviour |
+| `src/ui` | Drawing components, volume and voice overlays |
+| `src/screens` | One class per screen |
+| `test` | Host tests for button and knob logic: `pio test -e native` |
+
+To add an app, write a class derived from `Screen` (`src/core/Screen.h`) and add an entry to `src/core/Apps.cpp`. The launcher, pages and navigation pick it up.
+
+The face engine picks the expression from what the robot is doing (`System::updateFace`). Screens draw it at any size, and can ask for a short reaction with `os().face.react(...)`. Settings > Diagnostics > Face shows every expression.
+
+All drawing happens in the main loop. Buttons are read in one task and audio runs in another, so neither stalls the screen.
 
 ## API keys
 

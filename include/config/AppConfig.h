@@ -1,0 +1,43 @@
+// Tunable values. Timings are in milliseconds.
+#pragma once
+
+#include <stdint.h>
+
+namespace config {
+
+constexpr char kVersion[] = "0.2.1";
+
+// Input
+constexpr uint32_t kInputPollMs = 5;
+constexpr uint32_t kDebounceMs = 25;
+constexpr uint32_t kLongPressMs = 700;
+constexpr bool kEncoderReversed = false;
+constexpr int kEncoderStepsPerEvent = 1;  // Raise to make the knob less sensitive
+
+// Display
+constexpr uint32_t kFrameMs = 33;
+constexpr uint32_t kIdleRefreshMs = 500;
+constexpr uint32_t kToastMs = 1800;
+
+// Audio
+constexpr uint32_t kSampleRate = 16000;
+constexpr uint32_t kMaxRecordingSeconds = 10;
+constexpr uint32_t kMinRecordingMs = 300;
+constexpr int kVolumeStep = 5;
+constexpr uint32_t kVolumeOverlayMs = 1500;
+
+// Settings
+constexpr uint32_t kSaveDelayMs = 1500;
+constexpr int kMinBrightness = 10;
+constexpr int kSleepBrightness = 20;  // While the robot sleeps
+constexpr int kBrightnessStep = 10;
+
+// Power. The battery is not fitted yet, so the percentage is a fixed placeholder.
+constexpr bool kBatteryFitted = false;
+constexpr int kBatteryPlaceholderPercent = 75;
+constexpr int kLowBatteryPercent = 15;
+// USB puts about 4.7 V on the sensed rail. A full battery reaches 4.2 V at most.
+constexpr int kUsbPresentMv = 4350;
+constexpr int kUsbAbsentMv = 4280;
+
+}  // namespace config

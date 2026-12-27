@@ -1,0 +1,56 @@
+// Shared drawing components. Every screen builds on these so spacing, colours and type match.
+#pragma once
+
+#include "hardware/DisplayManager.h"
+#include "ui/Theme.h"
+
+namespace ui {
+
+enum class Font : uint8_t { Small, Body, Title, Huge };
+enum class Align : uint8_t { Left, Centre, Right };
+enum class Icon : uint8_t {
+    Assistant, Home, Music, Notes, Calendar, Weather, Focus, Server, Tasks, Bell, Settings
+};
+
+// y is the text baseline. Text wider than maxWidth is cut and ends in "..".
+void text(Canvas& c, const char* value, int x, int y, Font font, uint16_t colour,
+          Align align = Align::Left, int maxWidth = 0);
+int textWidth(Canvas& c, const char* value, Font font);
+
+enum class Key : uint8_t { Red, Knob, Green };
+
+// A key marker with its label. Returns the x position after the label.
+int keyHint(Canvas& c, int x, int baseline, Key key, const char* label);
+// Battery symbol in the top-right corner, with a bolt while USB is connected.
+void battery(Canvas& c);
+// Tiny live eyes, the title and the battery.
+void statusBar(Canvas& c, const char* title);
+// Any hint may be nullptr. Left is the red button, centre the knob, right the green button.
+void footer(Canvas& c, const char* red, const char* knob, const char* green);
+
+void panel(Canvas& c, int x, int y, int w, int h, bool selected = false);
+void segmentedBar(Canvas& c, int x, int y, int w, int h, int percent, int segments,
+                  uint16_t colour = theme::kOrange);
+void toggle(Canvas& c, int x, int y, bool on);
+// Fits a 30 x 30 pixel box at scale 1.
+void icon(Canvas& c, Icon icon, int cx, int cy, float scale, uint16_t colour, uint16_t background);
+
+// Selection and scrolling for a vertical list. drawRow gets the row's rectangle.
+class ListState {
+public:
+    bool move(int step, int count);
+    int selected() const { return _selected; }
+    int firstVisible(int visibleRows);
+
+private:
+    int _selected = 0;
+    int _first = 0;
+};
+
+constexpr int kRowHeight = 25;
+constexpr int kVisibleRows = 5;
+int rowTop(int visibleIndex);
+void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, const char* value);
+void scrollBar(Canvas& c, int first, int count);
+
+}  // namespace ui
