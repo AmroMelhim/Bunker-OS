@@ -1,0 +1,22 @@
+# Secrets: every env file except the empty template
+.env
+.env.*
+*.env
+!.env.example
+secrets.*
+secrets/
+*.pem
+*.key
+
+# PlatformIO
+.pio/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
