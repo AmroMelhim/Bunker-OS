@@ -67,6 +67,7 @@ private:
     void finishActivity(bool superseded = false);
     void readBlock();
     void writeBlock();
+    void cleanRecording();
     void analyseClip();
     float nextToneSample();
 
@@ -88,6 +89,9 @@ private:
     AudioLevel _meter;
     float _dcOffset = 0.0f;
     int _blocksToSkip = 0;
+    int _wakeBlocks = 0;     // Blocks still allowed for the microphone to wake up
+    int _leadIn = 0;         // Silent samples before the clip, while the amplifier starts
+    float _lastOutput = 0.0f;
     float _playbackGain = 1.0f;
     float _appliedGain = 0.0f;
     bool _toneActive = false;

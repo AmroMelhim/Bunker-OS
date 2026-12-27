@@ -2,7 +2,7 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-Version 0.3.0 has the core of the operating system:
+Version 0.3.1 has the core of the operating system:
 
 - Animated face with 14 expressions that reacts to what the robot is doing
 - App launcher, settings and hardware diagnostics

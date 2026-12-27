@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.3.0";
+constexpr char kVersion[] = "0.3.1";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -22,7 +22,10 @@ constexpr uint32_t kToastMs = 1800;
 // Audio
 constexpr uint32_t kSampleRate = 16000;
 constexpr uint32_t kMaxRecordingSeconds = 10;
-constexpr uint32_t kMinRecordingMs = 300;
+constexpr uint32_t kMinRecordingMs = 100;  // After the trim below
+// Cut from the end of a recording when the button is released. The microphone hears the button's
+// click, and the release is only confirmed a moment after it.
+constexpr uint32_t kReleaseTrimMs = 120;
 constexpr int kVolumeStep = 10;
 constexpr int kVolumeSegments = 100 / kVolumeStep;
 constexpr float kMaxOutputLevel = 0.85f;  // Full volume. The speaker distorts above this

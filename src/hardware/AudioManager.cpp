@@ -15,6 +15,8 @@ constexpr int kMicBlock = 256;      // 16 ms
 constexpr int kSpeakerBlock = 128;  // 8 ms. Short, so tones follow the knob without lag
 constexpr int kMicBuffers = 8;
 constexpr int kSpeakerBuffers = 6;
+constexpr int kMicWakeBlocks = 25;  // 400 ms. The INMP441 can need 2^18 clocks, 256 ms
+constexpr int kLeadInSamples = config::kSampleRate * 50 / 1000;
 constexpr float kToneAmplitude = 14000.0f;
 constexpr uint32_t kFadeInSamples = config::kSampleRate * 2 / 1000;
 constexpr uint32_t kFadeOutSamples = config::kSampleRate * 5 / 1000;
@@ -194,11 +196,14 @@ void AudioManager::handle(const Message& message)
                                                              : AudioActivity::Monitoring);
             _meter = AudioLevel();
             _blocksToSkip = 2;  // The first samples after a bus switch hold a click
+            _wakeBlocks = kMicWakeBlocks;
             useBus(Bus::Microphone);
             break;
 
         case Command::StopRecord:
             if (_activity == AudioActivity::Recording) {
+                const uint32_t trim = config::kReleaseTrimMs * config::kSampleRate / 1000;
+                _position -= std::min(_position, trim);
                 finishActivity();
             }
             break;
@@ -211,6 +216,7 @@ void AudioManager::handle(const Message& message)
             _clip = message.clip;
             _length = message.samples;
             _position = 0;
+            _leadIn = kLeadInSamples;
             startActivity(AudioActivity::Playing);
             analyseClip();
             _meter = AudioLevel();
@@ -247,6 +253,9 @@ void AudioManager::startActivity(AudioActivity activity)
 void AudioManager::finishActivity(bool superseded)
 {
     const AudioActivity finished = _activity;
+    if (finished == AudioActivity::Recording) {
+        cleanRecording();
+    }
     _activity = AudioActivity::Idle;
     portENTER_CRITICAL(&_mux);
     // A newer request already shows its own activity.
@@ -349,10 +358,21 @@ void AudioManager::readBlock()
     const int count = bytes / sizeof(raw[0]);
 
     float mean = 0.0f;
+    bool asleep = true;
     for (int i = 0; i < count; ++i) {
         mean += raw[i] >> 8;
+        asleep = asleep && raw[i] == 0;
     }
     mean /= count;
+    // The microphone sends zeros until it wakes, then jumps to its resting level. Recording
+    // that jump would add a thump.
+    if (_wakeBlocks > 0) {
+        --_wakeBlocks;
+        if (asleep) {
+            _blocksToSkip = 2;
+            return;
+        }
+    }
     if (_blocksToSkip > 0) {
         --_blocksToSkip;
         _dcOffset = mean;
@@ -382,6 +402,22 @@ void AudioManager::readBlock()
 
     if (recording && _position >= _length) {
         finishActivity();
+    }
+}
+
+// Fades both ends, so that playing the clip or joining it to another one doesn't click.
+void AudioManager::cleanRecording()
+{
+    const uint32_t fadeIn = std::min(_position, config::kSampleRate * 5 / 1000);
+    const uint32_t fadeOut = std::min(_position, config::kSampleRate * 20 / 1000);
+    for (uint32_t i = 0; i < fadeIn; ++i) {
+        _record[i] = static_cast<int32_t>(_record[i]) * static_cast<int32_t>(i) /
+                     static_cast<int32_t>(fadeIn);
+    }
+    for (uint32_t i = 0; i < fadeOut; ++i) {
+        int16_t& sample = _record[_position - 1 - i];
+        sample = static_cast<int32_t>(sample) * static_cast<int32_t>(i) /
+                 static_cast<int32_t>(fadeOut);
     }
 }
 
@@ -443,14 +479,19 @@ void AudioManager::writeBlock()
     float squares = 0.0f;
     for (int i = 0; i < kSpeakerBlock; ++i) {
         float sample = 0.0f;
-        if (playing && _position < _length) {
+        const bool silent = playing ? _leadIn > 0 || _position >= _length : !_toneActive;
+        if (playing && _leadIn > 0) {
+            --_leadIn;
+        } else if (playing && _position < _length) {
             sample = clampSample(_clip[_position++] * _playbackGain);
         } else if (!playing && _toneActive) {
             sample = nextToneSample();
         }
         squares += sample * sample;
         _appliedGain += (targetGain - _appliedGain) * 0.02f;  // Volume changes without clicks
-        const int16_t output = clampSample(sample * _appliedGain);
+        // A sound that was cut off slides to zero instead of jumping, which would click.
+        _lastOutput = silent ? _lastOutput * 0.95f : sample * _appliedGain;
+        const int16_t output = clampSample(_lastOutput);
         stereo[i * 2] = output;
         stereo[i * 2 + 1] = output;
     }
