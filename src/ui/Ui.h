@@ -24,6 +24,11 @@ int keyHint(Canvas& c, int x, int baseline, Key key, const char* label);
 // Battery symbol in the top-right corner, with a bolt while USB is connected.
 void battery(Canvas& c);
 // Tiny live eyes, the title and the battery.
+// Centred lines broken at spaces. y is the first baseline.
+void wrappedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
+                 int maxLines, Font font, uint16_t colour);
+// Minutes and seconds, for example 1:07.
+void formatTime(char* out, size_t size, uint32_t samples);
 void statusBar(Canvas& c, const char* title);
 // Any hint may be nullptr. Left is the red button, centre the knob, right the green button.
 void footer(Canvas& c, const char* red, const char* knob, const char* green);

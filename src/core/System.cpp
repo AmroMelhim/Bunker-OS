@@ -1,6 +1,7 @@
 #include "core/System.h"
 
 #include "config/AppConfig.h"
+#include "esp_heap_caps.h"
 #include "screens/HomeScreen.h"
 #include "ui/Ui.h"
 
@@ -28,7 +29,7 @@ void System::begin()
     audio.setVolume(settings.get().volume, settings.get().muted);
     bootStep("AUDIO", audio.begin());
     registerApps(apps);
-    bootStep("APPS", apps.count() > 0);
+    bootStep("VOICE", beginVoice());
     sound(Tone::Startup);
 
     Serial.printf("Bunker OS %s: PSRAM %u KB, free heap %u KB, supply %d mV\n", config::kVersion,
@@ -38,6 +39,19 @@ void System::begin()
 
     screens.begin(std::unique_ptr<Screen>(new HomeScreen()));
     face.begin(millis());  // Home appears with closed eyes, which then open
+}
+
+bool System::beginVoice()
+{
+    voiceCapacity = config::kSampleRate * config::kMaxRecordingSeconds;
+    voiceBuffer = static_cast<int16_t*>(heap_caps_malloc(voiceCapacity * sizeof(int16_t),
+                                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (voiceBuffer == nullptr) {
+        voiceCapacity = 0;
+    }
+    const bool assistantOk = assistant.begin();
+    const bool notesOk = notes.begin();
+    return voiceBuffer != nullptr && assistantOk && notesOk;
 }
 
 void System::drawBootLogo()
@@ -90,6 +104,8 @@ void System::loop()
     const uint32_t now = millis();
     power.update(now);
     settings.update(now);
+    assistant.update(now);
+    notes.update(now);
     screens.update(now);
     if (active) {
         face.noteActivity(now);
@@ -111,9 +127,10 @@ void System::updateFace(uint32_t now)
     const AudioSnapshot sound = audio.snapshot();
     const Settings& values = settings.get();
     FaceInputs inputs;
-    if (screens.voiceOpen()) {
-        inputs.listening = sound.activity == AudioActivity::Recording;
-        inputs.speaking = sound.activity == AudioActivity::Playing;
+    inputs.listening = sound.activity == AudioActivity::Recording;
+    inputs.speaking = sound.activity == AudioActivity::Playing;
+    inputs.thinking = assistant.state() == RequestState::Pending;
+    if (inputs.listening || inputs.speaking || inputs.thinking) {
         face.noteActivity(now);
     }
     inputs.levelPercent = sound.level.levelPercent;

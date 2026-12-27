@@ -8,8 +8,8 @@ using namespace theme;
 // ---- Menu ----
 
 namespace {
-const char* const kTests[] = {"CONTROLS", "MICROPHONE", "SPEAKER", "FACE"};
-constexpr int kTestCount = 4;
+const char* const kTests[] = {"CONTROLS", "MICROPHONE", "SPEAKER", "RECORD + PLAY", "FACE"};
+constexpr int kTestCount = 5;
 }  // namespace
 
 bool DiagnosticsScreen::onInput(InputEvent event)
@@ -28,6 +28,7 @@ bool DiagnosticsScreen::onInput(InputEvent event)
                 case 0: screen = new ControlsTestScreen(); break;
                 case 1: screen = new MicrophoneTestScreen(); break;
                 case 2: screen = new SpeakerTestScreen(); break;
+                case 3: screen = new RecordingTestScreen(); break;
                 default: screen = new FaceTestScreen(); break;
             }
             os().screens.push(std::unique_ptr<Screen>(screen));
@@ -147,14 +148,6 @@ bool SpeakerTestScreen::onInput(InputEvent event)
             audio.cancel();
             audio.playTone(Tone::Test);
             return true;
-        case InputEvent::ActionPressed:
-            if (audio.snapshot().recordedSamples == 0) {
-                os().sound(Tone::Error);
-                os().screens.toast("NO RECORDING YET");
-            } else {
-                audio.playRecording();
-            }
-            return true;
         case InputEvent::EncoderLeft:
         case InputEvent::EncoderRight:
             os().screens.showVolume(event == InputEvent::EncoderRight ? 1 : -1);
@@ -166,23 +159,93 @@ bool SpeakerTestScreen::onInput(InputEvent event)
 
 void SpeakerTestScreen::render(Canvas& c)
 {
-    const AudioSnapshot audio = os().audio.snapshot();
-    const bool playing = audio.activity == AudioActivity::Playing;
-    char value[24];
     ui::statusBar(c, "SPEAKER TEST");
-    ui::text(c, "VOLUME", 12, 46, ui::Font::Body, kTextDim);
-    ui::volumeBar(c, 160, 36, 150, 10);
-    ui::text(c, "RECORDING", 12, 72, ui::Font::Body, kTextDim);
-    snprintf(value, sizeof(value), "%.1f s",
-             static_cast<float>(audio.recordedSamples) / config::kSampleRate);
-    ui::text(c, audio.recordedSamples == 0 ? "NONE" : value, 308, 72, ui::Font::Body, kOrange,
-             ui::Align::Right);
-    const int percent =
-        playing && audio.recordedSamples > 0 ? audio.playedSamples * 100 / audio.recordedSamples : 0;
-    ui::segmentedBar(c, 12, 84, 298, 14, percent, 30);
-    ui::text(c, "Test tone: 440 Hz, 1 kHz, 2 kHz", 160, 124, ui::Font::Small, kTextDim,
+    ui::text(c, "VOLUME", 12, 66, ui::Font::Body, kTextDim);
+    ui::volumeBar(c, 110, 54, 200, 16);
+    ui::text(c, "Test tone: 440 Hz, 1 kHz, 2 kHz", 160, 110, ui::Font::Small, kTextDim,
              ui::Align::Centre);
-    ui::footer(c, "BACK", "PLAY TONE", "REPLAY");
+    ui::footer(c, "BACK", "PLAY TONE", nullptr);
+}
+
+// ---- Record and play ----
+
+void RecordingTestScreen::onExit() { os().audio.cancel(); }
+
+void RecordingTestScreen::playBack()
+{
+    if (_samples > 0) {
+        os().audio.play(os().voiceBuffer, _samples);
+    }
+}
+
+bool RecordingTestScreen::onInput(InputEvent event)
+{
+    switch (event) {
+        case InputEvent::VoicePressed:
+            if (os().voiceCapacity > 0) {
+                _samples = 0;
+                _errorsBefore = os().audio.snapshot().errorCount;
+                _ticket = os().audio.startRecording(os().voiceBuffer, os().voiceCapacity);
+            }
+            return true;
+        case InputEvent::VoiceReleased:
+            if (_ticket != 0) {
+                os().audio.stopRecording();
+            }
+            return true;
+        case InputEvent::ActionPressed:
+            if (_ticket == 0) {
+                playBack();
+            }
+            return true;
+        case InputEvent::EncoderLeft:
+        case InputEvent::EncoderRight:
+            os().screens.showVolume(event == InputEvent::EncoderRight ? 1 : -1);
+            return true;
+        default:
+            return false;
+    }
+}
+
+void RecordingTestScreen::update(uint32_t)
+{
+    const AudioSnapshot audio = os().audio.snapshot();
+    if (_ticket != 0 && audio.finishedTicket == _ticket) {
+        _ticket = 0;
+        if (audio.errorCount != _errorsBefore) {
+            os().screens.toast("AUDIO ERROR");
+        } else if (audio.finishedSamples < config::kMinRecordingMs * config::kSampleRate / 1000) {
+            os().screens.toast("HOLD ORANGE LONGER");
+        } else {
+            _samples = audio.finishedSamples;
+            playBack();
+        }
+    }
+}
+
+void RecordingTestScreen::render(Canvas& c)
+{
+    const AudioSnapshot audio = os().audio.snapshot();
+    const bool recording = _ticket != 0;
+    const bool playing = audio.activity == AudioActivity::Playing;
+    ui::statusBar(c, recording ? "RECORDING" : playing ? "PLAYING BACK" : "RECORD + PLAY");
+    os().face.draw(c, 160, 63, 1.0f, kBackground);
+    if (recording || playing) {
+        char label[24];
+        snprintf(label, sizeof(label), "%.1f/%.1fs",
+                 static_cast<float>(audio.positionSamples) / config::kSampleRate,
+                 static_cast<float>(audio.lengthSamples) / config::kSampleRate);
+        ui::text(c, label, 312, 143, ui::Font::Small, kText, ui::Align::Right);
+        ui::segmentedBar(c, 8, 131, 230, 12,
+                         audio.lengthSamples == 0
+                             ? 0
+                             : audio.positionSamples * 100 / audio.lengthSamples,
+                         30, recording ? kRed : kOrange);
+    } else {
+        ui::text(c, "Hold orange, talk, then release.", 160, 141, ui::Font::Small, kTextDim,
+                 ui::Align::Centre);
+    }
+    ui::footer(c, "BACK", nullptr, _samples > 0 && !recording ? "REPLAY" : nullptr);
 }
 
 // ---- Face ----

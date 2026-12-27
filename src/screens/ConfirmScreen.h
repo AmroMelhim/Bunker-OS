@@ -1,17 +1,19 @@
 // Asks before an action that can't be undone.
 #pragma once
 
+#include <functional>
+
 #include "core/Screen.h"
 
 class ConfirmScreen : public Screen {
 public:
-    ConfirmScreen(const char* question, const char* detail, void (*onConfirm)())
-        : _question(question), _detail(detail), _onConfirm(onConfirm) {}
+    ConfirmScreen(const char* question, const char* detail, std::function<void()> onConfirm)
+        : _question(question), _detail(detail), _onConfirm(std::move(onConfirm)) {}
     bool onInput(InputEvent event) override;
     void render(Canvas& c) override;
 
 private:
     const char* _question;
     const char* _detail;
-    void (*_onConfirm)();
+    std::function<void()> _onConfirm;
 };

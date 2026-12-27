@@ -7,7 +7,6 @@
 #include "config/Pins.h"
 #include "driver/gpio.h"
 #include "driver/i2s.h"
-#include "esp_heap_caps.h"
 
 namespace {
 
@@ -53,23 +52,6 @@ void AudioManager::silenceSpeaker()
 
 bool AudioManager::begin()
 {
-    // Ten seconds need 320 KB, which only fits in PSRAM. Without it, record less.
-    _capacity = config::kSampleRate * config::kMaxRecordingSeconds;
-    _recording = static_cast<int16_t*>(
-        heap_caps_malloc(_capacity * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (_recording == nullptr) {
-        _capacity = config::kSampleRate * 2;
-        _recording = static_cast<int16_t*>(
-            heap_caps_malloc(_capacity * sizeof(int16_t), MALLOC_CAP_8BIT));
-        Serial.println("AUDIO: no PSRAM, recording is limited to 2 seconds");
-    }
-    if (_recording == nullptr) {
-        _capacity = 0;
-        _shared.lastError = "no memory";
-        return false;
-    }
-    _shared.capacitySamples = _capacity;
-
     const bool busReady = useBus(Bus::Speaker);
     _queue = xQueueCreate(16, sizeof(Message));
     if (_queue == nullptr ||
@@ -95,48 +77,79 @@ void AudioManager::setVolume(int percent, bool muted)
     _gain = muted ? 0.0f : level * level;
 }
 
-void AudioManager::send(Command command, Tone tone)
+AudioManager::Message AudioManager::plain(Command command)
 {
-    if (_queue != nullptr) {
-        const Message message = {command, tone};
-        // Dropping a tone is harmless; dropping a stop is not.
-        xQueueSend(_queue, &message, command == Command::PlayTone ? 0 : pdMS_TO_TICKS(100));
+    Message message = {};
+    message.command = command;
+    return message;
+}
+
+bool AudioManager::send(const Message& message)
+{
+    // Dropping a tone is harmless; dropping a stop is not.
+    return _queue != nullptr &&
+           xQueueSend(_queue, &message,
+                      message.command == Command::PlayTone ? 0 : pdMS_TO_TICKS(100)) == pdTRUE;
+}
+
+// Shows the new activity at once, so the caller never sees a stale Idle.
+void AudioManager::request(const Message& message, AudioActivity activity)
+{
+    portENTER_CRITICAL(&_mux);
+    ++_pending;
+    _shared.activity = activity;
+    _shared.positionSamples = 0;
+    _shared.lengthSamples = message.samples;
+    _shared.level = {};
+    portEXIT_CRITICAL(&_mux);
+    if (send(message)) {
+        return;
     }
+    // The audio task is missing or stuck. End the request, so nobody waits for it.
+    portENTER_CRITICAL(&_mux);
+    --_pending;
+    _shared.activity = AudioActivity::Idle;
+    ++_shared.errorCount;
+    _shared.lastError = "audio request";
+    if (activity == AudioActivity::Recording) {
+        _shared.finishedTicket = message.ticket;
+        _shared.finishedSamples = 0;
+    }
+    portEXIT_CRITICAL(&_mux);
 }
 
-void AudioManager::playTone(Tone tone) { send(Command::PlayTone, tone); }
-void AudioManager::stopRecording() { send(Command::StopRecord); }
-void AudioManager::cancel() { send(Command::Cancel); }
-
-// These publish the new activity at once, so the caller never sees a stale Idle.
-void AudioManager::startRecording()
+void AudioManager::playTone(Tone tone)
 {
-    portENTER_CRITICAL(&_mux);
-    _shared.activity = AudioActivity::Recording;
-    _shared.recordedSamples = 0;
-    _shared.level = {};
-    portEXIT_CRITICAL(&_mux);
-    send(Command::Record);
+    Message message = plain(Command::PlayTone);
+    message.tone = tone;
+    send(message);
 }
 
-void AudioManager::playRecording()
+uint32_t AudioManager::startRecording(int16_t* buffer, uint32_t capacity)
 {
-    portENTER_CRITICAL(&_mux);
-    _shared.activity = AudioActivity::Playing;
-    _shared.playedSamples = 0;
-    _shared.level = {};
-    portEXIT_CRITICAL(&_mux);
-    send(Command::PlayRecording);
+    Message message = plain(Command::Record);
+    message.record = buffer;
+    message.samples = capacity;
+    message.ticket = ++_nextTicket;
+    request(message, AudioActivity::Recording);
+    return message.ticket;
+}
+
+void AudioManager::play(const int16_t* clip, uint32_t samples)
+{
+    Message message = plain(Command::PlayClip);
+    message.clip = clip;
+    message.samples = samples;
+    request(message, AudioActivity::Playing);
 }
 
 void AudioManager::startMonitor()
 {
-    portENTER_CRITICAL(&_mux);
-    _shared.activity = AudioActivity::Monitoring;
-    _shared.level = {};
-    portEXIT_CRITICAL(&_mux);
-    send(Command::Monitor);
+    request(plain(Command::Monitor), AudioActivity::Monitoring);
 }
+
+void AudioManager::stopRecording() { send(plain(Command::StopRecord)); }
+void AudioManager::cancel() { send(plain(Command::Cancel)); }
 
 void AudioManager::taskEntry(void* self)
 {
@@ -168,13 +181,17 @@ void AudioManager::handle(const Message& message)
     switch (message.command) {
         case Command::Record:
         case Command::Monitor:
+            if (_activity != AudioActivity::Idle) {
+                finishActivity(true);
+            }
             _toneActive = false;
             _flushBlocks = 0;
-            setActivity(message.command == Command::Record ? AudioActivity::Recording
-                                                           : AudioActivity::Monitoring);
-            if (message.command == Command::Record) {
-                _recorded = 0;
-            }
+            _record = message.record;
+            _length = message.samples;
+            _ticket = message.ticket;
+            _position = 0;
+            startActivity(message.command == Command::Record ? AudioActivity::Recording
+                                                             : AudioActivity::Monitoring);
             _meter = AudioLevel();
             _blocksToSkip = 2;  // The first samples after a bus switch hold a click
             useBus(Bus::Microphone);
@@ -186,11 +203,16 @@ void AudioManager::handle(const Message& message)
             }
             break;
 
-        case Command::PlayRecording:
+        case Command::PlayClip:
+            if (_activity != AudioActivity::Idle) {
+                finishActivity(true);
+            }
             _toneActive = false;
-            _played = 0;
-            setActivity(AudioActivity::Playing);
-            analyseRecording();
+            _clip = message.clip;
+            _length = message.samples;
+            _position = 0;
+            startActivity(AudioActivity::Playing);
+            analyseClip();
             _meter = AudioLevel();
             useBus(Bus::Speaker);
             break;
@@ -214,25 +236,32 @@ void AudioManager::handle(const Message& message)
     }
 }
 
-void AudioManager::setActivity(AudioActivity activity)
+void AudioManager::startActivity(AudioActivity activity)
 {
     _activity = activity;
     portENTER_CRITICAL(&_mux);
-    _shared.activity = activity;
+    --_pending;
     portEXIT_CRITICAL(&_mux);
 }
 
-void AudioManager::finishActivity()
+void AudioManager::finishActivity(bool superseded)
 {
     const AudioActivity finished = _activity;
     _activity = AudioActivity::Idle;
     portENTER_CRITICAL(&_mux);
-    // A newer request may already have published its own activity.
-    if (_shared.activity == finished) {
+    // A newer request already shows its own activity.
+    if (!superseded && _pending == 0) {
         _shared.activity = AudioActivity::Idle;
+        _shared.level = {};
     }
-    _shared.level = {};
+    if (finished == AudioActivity::Recording) {
+        _shared.finishedTicket = _ticket;
+        _shared.finishedSamples = _position;
+    }
     portEXIT_CRITICAL(&_mux);
+    if (superseded) {
+        return;
+    }
     if (_bus != Bus::Off) {
         useBus(Bus::Speaker);  // Idle on the speaker side, so tones start at once
     }
@@ -337,34 +366,34 @@ void AudioManager::readBlock()
         _dcOffset += (sample - _dcOffset) * 0.004f;
         const float centred = sample - _dcOffset;
         squares += centred * centred;
-        if (recording && _recorded < _capacity) {
+        if (recording && _position < _length) {
             // Speech uses little of the range, so store it four times louder than plain 16-bit.
-            _recording[_recorded++] = clampSample(centred / 64.0f);
+            _record[_position++] = clampSample(centred / 64.0f);
         }
     }
     const AudioMetrics level = _meter.update(static_cast<uint32_t>(sqrtf(squares / count)));
 
     portENTER_CRITICAL(&_mux);
-    _shared.level = level;
-    if (recording && _shared.activity == AudioActivity::Recording) {
-        _shared.recordedSamples = _recorded;
+    if (_pending == 0) {
+        _shared.level = level;
+        _shared.positionSamples = _position;
     }
     portEXIT_CRITICAL(&_mux);
 
-    if (recording && _recorded >= _capacity) {
+    if (recording && _position >= _length) {
         finishActivity();
     }
 }
 
-// Picks a gain that brings the loudest part of the recording to a comfortable level.
-void AudioManager::analyseRecording()
+// Picks a gain that brings the loudest part of the clip to a comfortable level.
+void AudioManager::analyseClip()
 {
     constexpr uint32_t kWindow = config::kSampleRate / 20;
     float loudest = 0.0f;
-    for (uint32_t start = 0; start + kWindow <= _recorded; start += kWindow) {
+    for (uint32_t start = 0; start + kWindow <= _length; start += kWindow) {
         float squares = 0.0f;
         for (uint32_t i = 0; i < kWindow; ++i) {
-            const float sample = _recording[start + i];
+            const float sample = _clip[start + i];
             squares += sample * sample;
         }
         loudest = std::max(loudest, sqrtf(squares / kWindow));
@@ -414,8 +443,8 @@ void AudioManager::writeBlock()
     float squares = 0.0f;
     for (int i = 0; i < kSpeakerBlock; ++i) {
         float sample = 0.0f;
-        if (playing && _played < _recorded) {
-            sample = clampSample(_recording[_played++] * _playbackGain);
+        if (playing && _position < _length) {
+            sample = clampSample(_clip[_position++] * _playbackGain);
         } else if (!playing && _toneActive) {
             sample = nextToneSample();
         }
@@ -441,12 +470,12 @@ void AudioManager::writeBlock()
     const AudioMetrics level =
         _meter.update(static_cast<uint32_t>(sqrtf(squares / kSpeakerBlock) * 10.0f));
     portENTER_CRITICAL(&_mux);
-    if (_shared.activity == AudioActivity::Playing) {
+    if (_pending == 0) {
         _shared.level = level;
-        _shared.playedSamples = _played;
+        _shared.positionSamples = _position;
     }
     portEXIT_CRITICAL(&_mux);
-    if (_played >= _recorded) {
+    if (_position >= _length) {
         finishActivity();
     }
 }

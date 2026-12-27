@@ -51,6 +51,48 @@ void text(Canvas& c, const char* value, int x, int y, Font font, uint16_t colour
     c.drawString(value, x, y);
 }
 
+void wrappedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
+                 int maxLines, Font font, uint16_t colour)
+{
+    char line[64];
+    while (*value != '\0' && maxLines-- > 0) {
+        size_t length = 0;  // Longest run of whole words that fits
+        for (size_t end = 1; end < sizeof(line); ++end) {
+            const char next = value[end];
+            if (next != ' ' && next != '\0') {
+                continue;
+            }
+            memcpy(line, value, end);
+            line[end] = '\0';
+            if (length > 0 && textWidth(c, line, font) > width) {
+                break;
+            }
+            length = end;
+            if (next == '\0') {
+                break;
+            }
+        }
+        if (length == 0) {
+            length = min(strlen(value), sizeof(line) - 1);
+        }
+        memcpy(line, value, length);
+        line[length] = '\0';
+        text(c, line, cx, y, font, colour, Align::Centre, width);
+        y += lineHeight;
+        value += length;
+        while (*value == ' ') {
+            ++value;
+        }
+    }
+}
+
+void formatTime(char* out, size_t size, uint32_t samples)
+{
+    const uint32_t seconds = samples / config::kSampleRate;
+    snprintf(out, size, "%u:%02u", static_cast<unsigned>(seconds / 60),
+             static_cast<unsigned>(seconds % 60));
+}
+
 void battery(Canvas& c)
 {
     const PowerManager& power = os().power;

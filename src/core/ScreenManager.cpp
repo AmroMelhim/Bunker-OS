@@ -96,7 +96,7 @@ void ScreenManager::handle(InputEvent event)
 void ScreenManager::update(uint32_t now)
 {
     _stack.back()->update(now);
-    _voice.update();
+    _voice.update(now);
     if (_volume.update(now)) {
         _dirty = true;
     }

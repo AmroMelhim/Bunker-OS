@@ -9,6 +9,9 @@
 #include "hardware/AudioManager.h"
 #include "hardware/DisplayManager.h"
 #include "hardware/PowerManager.h"
+#include "notes/NoteSession.h"
+#include "services/AssistantService.h"
+#include "services/NotesService.h"
 
 class System {
 public:
@@ -31,9 +34,19 @@ public:
     ScreenManager screens;
     FaceEngine face;
 
+    // Simulated until the homelab backend exists
+    MockAssistantService assistant;
+    MockNotesService notesService;
+    NoteSession notes{notesService};
+
+    // Shared by the assistant and the recording test, which never run at the same time
+    int16_t* voiceBuffer = nullptr;
+    uint32_t voiceCapacity = 0;
+
 private:
     void drawBootLogo();
     void bootStep(const char* stage, bool ok);
+    bool beginVoice();
     void updateFace(uint32_t now);
 
     int _bootStep = 0;

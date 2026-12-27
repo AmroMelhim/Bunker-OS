@@ -2,14 +2,15 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-Version 0.2.2 has the core of the operating system:
+Version 0.3.0 has the core of the operating system:
 
 - Animated face with 14 expressions that reacts to what the robot is doing
 - App launcher, settings and hardware diagnostics
 - Global speaker volume, sounds and saved settings
-- Hold-to-talk recorder that plays your message back
+- Hold-to-talk voice assistant, with simulated replies for now
+- Voice notes recorded in several takes
 
-The assistant, the apps and the backend are not built yet. Their launcher tiles say so.
+There is no backend yet. The assistant answers with robot babble and says that the reply is simulated. Notes are not turned into text, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
 
 ## Hardware
 
@@ -67,7 +68,13 @@ If the upload can't connect, hold the red (BOOT) button, press RESET, release BO
 | Red | Back. While the volume bar is open, mute or unmute |
 | Hold red | Home |
 | Green | The action shown at the bottom right. On the home screen, switch between the face and the status page |
-| Hold orange | Record up to 10 seconds. Release to hear it |
+| Hold orange | Talk to the assistant for up to 10 seconds, from almost any screen. Release to send |
+
+While the assistant is open, red cancels at any point, green repeats the reply, and orange starts over.
+
+In a voice note, hold orange to record a part, release to pause, and hold again to add another. The knob picks a part and plays it. Green saves. Red asks whether to save or discard. Holding red goes home and keeps the note as a draft. All notes together can hold 3 minutes.
+
+To test the microphone and speaker with your own voice, open Settings > Diagnostics > Record + play.
 
 ## Power indicator
 
@@ -82,10 +89,12 @@ No battery is fitted yet, so the battery level is a fixed placeholder. After fit
 | `include/config` | Pins, timings and other tunable values |
 | `src/core` | Input events, navigation, app list, settings, startup |
 | `src/hardware` | Display, audio and power |
+| `src/services` | Interfaces to the future backend, with simulated versions |
+| `src/notes` | Note storage and recording |
 | `src/face` | Face engine: expressions, transitions and idle behaviour |
 | `src/ui` | Drawing components, volume and voice overlays |
 | `src/screens` | One class per screen |
-| `test` | Host tests for button and knob logic: `pio test -e native` |
+| `test` | Host tests for input and note storage: `pio test -e native` |
 
 To add an app, write a class derived from `Screen` (`src/core/Screen.h`) and add an entry to `src/core/Apps.cpp`. The launcher, pages and navigation pick it up.
 

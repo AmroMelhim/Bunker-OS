@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.2.2";
+constexpr char kVersion[] = "0.3.0";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -26,6 +26,8 @@ constexpr uint32_t kMinRecordingMs = 300;
 constexpr int kVolumeStep = 10;
 constexpr int kVolumeSegments = 100 / kVolumeStep;
 constexpr float kMaxOutputLevel = 0.85f;  // Full volume. The speaker distorts above this
+constexpr uint32_t kAssistantTimeoutMs = 10000;
+constexpr uint32_t kNotesSeconds = 180;  // Recording time shared by all notes, 32 KB a second
 constexpr uint32_t kVolumeOverlayMs = 1500;
 
 // Settings

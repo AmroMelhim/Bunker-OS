@@ -13,10 +13,11 @@ enum class Tone : uint8_t { Move, Select, Back, Adjust, Error, Startup, Test };
 
 struct AudioSnapshot {
     AudioActivity activity = AudioActivity::Idle;
-    AudioMetrics level = {};        // Microphone while recording, speaker while playing
-    uint32_t recordedSamples = 0;
-    uint32_t playedSamples = 0;
-    uint32_t capacitySamples = 0;   // Longest possible recording
+    AudioMetrics level = {};       // Microphone while recording, speaker while playing
+    uint32_t positionSamples = 0;  // Recorded or played so far
+    uint32_t lengthSamples = 0;    // Room for the recording, or length of the clip
+    uint32_t finishedTicket = 0;   // The last recording that ended, and what it holds
+    uint32_t finishedSamples = 0;
     uint32_t errorCount = 0;
     const char* lastError = nullptr;
 };
@@ -32,43 +33,56 @@ public:
     void setVolume(int percent, bool muted);
     void playTone(Tone tone);  // Skipped while recording, monitoring or playing a recording
 
-    void startRecording();     // Stops by itself when the buffer is full
+    // Records 16 kHz mono into the caller's buffer, which must stay valid. Stops by itself when
+    // the buffer is full. The result is ready once finishedTicket equals the returned ticket;
+    // it also ends that way after an error, with everything captured until then.
+    uint32_t startRecording(int16_t* buffer, uint32_t capacity);
     void stopRecording();
-    void playRecording();
-    void startMonitor();       // Live microphone level without recording
+    void play(const int16_t* clip, uint32_t samples);
+    void startMonitor();  // Live microphone level without recording
     void cancel();
 
 private:
-    enum class Command : uint8_t { Record, StopRecord, PlayRecording, Monitor, Cancel, PlayTone };
+    enum class Command : uint8_t { Record, StopRecord, PlayClip, Monitor, Cancel, PlayTone };
     struct Message {
         Command command;
         Tone tone;
+        int16_t* record;
+        const int16_t* clip;
+        uint32_t samples;
+        uint32_t ticket;
     };
     enum class Bus : uint8_t { Off, Microphone, Speaker };
 
     static void taskEntry(void* self);
     void run();
     void handle(const Message& message);
-    void send(Command command, Tone tone = Tone::Move);
+    bool send(const Message& message);
+    void request(const Message& message, AudioActivity activity);
+    static Message plain(Command command);
     bool useBus(Bus bus);
     void busFailed(const char* operation, int error);
-    void setActivity(AudioActivity activity);
-    void finishActivity();
+    void startActivity(AudioActivity activity);
+    // superseded: another activity starts right away, so Idle is never shown in between.
+    void finishActivity(bool superseded = false);
     void readBlock();
     void writeBlock();
-    void analyseRecording();
+    void analyseClip();
     float nextToneSample();
 
     mutable portMUX_TYPE _mux = portMUX_INITIALIZER_UNLOCKED;
     AudioSnapshot _shared;
+    int _pending = 0;  // Requests shown in _shared that the task has not reached yet
     QueueHandle_t _queue = nullptr;
+    uint32_t _nextTicket = 0;  // UI loop only
     volatile float _gain = 0.0f;
 
     // Audio task only
-    int16_t* _recording = nullptr;
-    uint32_t _capacity = 0;
-    uint32_t _recorded = 0;
-    uint32_t _played = 0;
+    int16_t* _record = nullptr;
+    const int16_t* _clip = nullptr;
+    uint32_t _length = 0;
+    uint32_t _position = 0;
+    uint32_t _ticket = 0;
     AudioActivity _activity = AudioActivity::Idle;
     Bus _bus = Bus::Off;
     AudioLevel _meter;

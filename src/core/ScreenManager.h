@@ -15,7 +15,7 @@ public:
     void push(std::unique_ptr<Screen> screen);
     void pop();     // Does nothing on the home screen
     void goHome();
-    bool voiceOpen() const { return _voice.isOpen(); }
+    VoiceOverlay& voice() { return _voice; }
     bool faceVisible() const { return !_voice.isOpen() && _stack.back()->showsFace(); }
     int depth() const { return static_cast<int>(_stack.size()); }
 

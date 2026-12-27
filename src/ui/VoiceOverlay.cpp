@@ -8,29 +8,40 @@ void VoiceOverlay::onVoice(bool pressed)
 {
     AudioManager& audio = os().audio;
     if (pressed) {
-        const AudioSnapshot now = audio.snapshot();
-        if (now.capacitySamples == 0) {
+        if (os().voiceCapacity == 0) {
             os().screens.toast("AUDIO UNAVAILABLE");
             return;
         }
-        _errorsBefore = now.errorCount;
-        audio.startRecording();
-        _phase = Phase::Recording;
-    } else if (_phase == Phase::Recording) {
+        os().assistant.cancel();  // Speaking again replaces the request or reply in progress
+        _errorsBefore = audio.snapshot().errorCount;
+        _ticket = audio.startRecording(os().voiceBuffer, os().voiceCapacity);
+        _phase = Phase::Listening;
+    } else if (_phase == Phase::Listening) {
         audio.stopRecording();
     }
 }
 
 void VoiceOverlay::onInput(InputEvent event)
 {
-    if (event == InputEvent::BackPressed || event == InputEvent::BackLongPressed) {
-        os().audio.cancel();
-        close();
-        os().sound(Tone::Back);
-    } else if (_phase == Phase::Playing && event == InputEvent::EncoderLeft) {
-        os().screens.showVolume(-1);
-    } else if (_phase == Phase::Playing && event == InputEvent::EncoderRight) {
-        os().screens.showVolume(1);
+    switch (event) {
+        case InputEvent::BackPressed:
+        case InputEvent::BackLongPressed:
+            os().assistant.cancel();
+            os().audio.cancel();
+            close();
+            os().sound(Tone::Back);
+            break;
+        case InputEvent::ActionPressed:
+            if (_phase == Phase::Speaking) {
+                speak();
+            }
+            break;
+        case InputEvent::EncoderLeft:
+        case InputEvent::EncoderRight:
+            os().screens.showVolume(event == InputEvent::EncoderRight ? 1 : -1);
+            break;
+        default:
+            break;
     }
 }
 
@@ -40,30 +51,81 @@ void VoiceOverlay::close()
     os().screens.invalidate();
 }
 
-void VoiceOverlay::update()
+void VoiceOverlay::fail(const char* message)
+{
+    close();
+    os().face.react(Expression::Error, 3000);
+    os().sound(Tone::Error);
+    os().screens.toast(message);
+}
+
+bool VoiceOverlay::canReplay() const { return os().assistant.reply().samples > 0; }
+
+void VoiceOverlay::replay()
+{
+    if (canReplay()) {
+        speak();
+    }
+}
+
+void VoiceOverlay::speak()
+{
+    const AssistantReply& reply = os().assistant.reply();
+    _errorsBefore = os().audio.snapshot().errorCount;
+    os().audio.play(reply.audio, reply.samples);
+    _phase = Phase::Speaking;
+}
+
+void VoiceOverlay::update(uint32_t now)
 {
     if (_phase == Phase::Closed) {
         return;
     }
     const AudioSnapshot audio = os().audio.snapshot();
-    if (audio.activity != AudioActivity::Idle) {
+    if (audio.errorCount != _errorsBefore) {
+        os().assistant.cancel();
+        fail("AUDIO ERROR");
         return;
     }
-    // The audio task finished this phase, because of a release, a full buffer or an error.
-    if (audio.errorCount != _errorsBefore) {
-        close();
-        os().face.react(Expression::Error, 3000);
-        os().screens.toast("AUDIO ERROR");
-    } else if (_phase == Phase::Playing) {
-        close();
-        os().face.react(Expression::Happy, 1800);
-    } else if (audio.recordedSamples < config::kMinRecordingMs * config::kSampleRate / 1000) {
-        close();
-        os().face.react(Expression::Confused, 2000);
-        os().screens.toast("HOLD ORANGE TO TALK");
-    } else {
-        os().audio.playRecording();
-        _phase = Phase::Playing;
+    switch (_phase) {
+        case Phase::Listening:
+            // Ends on release, or by itself when the buffer is full.
+            if (audio.finishedTicket != _ticket) {
+                break;
+            }
+            if (audio.finishedSamples < config::kMinRecordingMs * config::kSampleRate / 1000) {
+                close();
+                os().face.react(Expression::Confused, 2000);
+                os().screens.toast("HOLD ORANGE TO TALK");
+                break;
+            }
+            os().assistant.submit(os().voiceBuffer, audio.finishedSamples);
+            _submittedAt = now;
+            _phase = Phase::Thinking;
+            break;
+
+        case Phase::Thinking:
+            if (os().assistant.state() == RequestState::Success) {
+                speak();
+            } else if (os().assistant.state() == RequestState::Failure) {
+                os().assistant.cancel();
+                fail("ASSISTANT ERROR");
+            } else if (static_cast<int32_t>(now - _submittedAt) >=
+                       static_cast<int32_t>(config::kAssistantTimeoutMs)) {
+                os().assistant.cancel();
+                fail("NO ANSWER: TIMED OUT");
+            }
+            break;
+
+        case Phase::Speaking:
+            if (audio.activity == AudioActivity::Idle) {
+                close();
+                os().face.react(Expression::Happy, 1800);
+            }
+            break;
+
+        case Phase::Closed:
+            break;
     }
 }
 
@@ -71,18 +133,26 @@ void VoiceOverlay::render(Canvas& c)
 {
     using namespace theme;
     const AudioSnapshot audio = os().audio.snapshot();
-    const bool recording = _phase == Phase::Recording;
-    const uint32_t position = recording ? audio.recordedSamples : audio.playedSamples;
-    const uint32_t length = recording ? audio.capacitySamples : audio.recordedSamples;
-
-    ui::statusBar(c, recording ? "RECORDING" : "PLAYING BACK");
-    os().face.draw(c, 160, 63, 1.0f, kBackground);
-
-    char label[24];
-    snprintf(label, sizeof(label), "%.1f/%.1fs", static_cast<float>(position) / config::kSampleRate,
-             static_cast<float>(length) / config::kSampleRate);
-    ui::text(c, label, 312, 143, ui::Font::Small, kText, ui::Align::Right);
-    ui::segmentedBar(c, 8, 131, 230, 12, length == 0 ? 0 : position * 100 / length, 30,
-                     recording ? kRed : kOrange);
-    ui::footer(c, "CANCEL", recording ? "RELEASE TO PLAY" : "VOLUME", nullptr);
+    if (_phase == Phase::Listening) {
+        ui::statusBar(c, "LISTENING");
+        os().face.draw(c, 160, 63, 1.0f, kBackground);
+        char label[24];
+        snprintf(label, sizeof(label), "%.1f/%us",
+                 static_cast<float>(audio.positionSamples) / config::kSampleRate,
+                 static_cast<unsigned>(os().voiceCapacity / config::kSampleRate));
+        ui::text(c, label, 312, 143, ui::Font::Small, kText, ui::Align::Right);
+        ui::segmentedBar(c, 8, 131, 236, 12, audio.positionSamples * 100 / os().voiceCapacity, 30,
+                         kRed);
+        ui::footer(c, "CANCEL", "RELEASE TO SEND", nullptr);
+    } else if (_phase == Phase::Thinking) {
+        ui::statusBar(c, "THINKING");
+        os().face.draw(c, 160, 74, 1.0f, kBackground);
+        ui::footer(c, "CANCEL", nullptr, nullptr);
+    } else {
+        const AssistantReply& reply = os().assistant.reply();
+        ui::statusBar(c, reply.simulated ? "SIMULATED REPLY" : "SPEAKING");
+        os().face.draw(c, 160, 58, 0.85f, kBackground);
+        ui::wrappedText(c, reply.text, 160, 126, 300, 16, 2, ui::Font::Small, kText);
+        ui::footer(c, "STOP", nullptr, "REPLAY");
+    }
 }
