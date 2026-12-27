@@ -91,7 +91,7 @@ AudioSnapshot AudioManager::snapshot() const
 void AudioManager::setVolume(int percent, bool muted)
 {
     // Squared, because loudness is not perceived linearly.
-    const float level = percent / 100.0f;
+    const float level = percent / 100.0f * config::kMaxOutputLevel;
     _gain = muted ? 0.0f : level * level;
 }
 

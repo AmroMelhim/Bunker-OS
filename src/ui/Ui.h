@@ -31,6 +31,8 @@ void footer(Canvas& c, const char* red, const char* knob, const char* green);
 void panel(Canvas& c, int x, int y, int w, int h, bool selected = false);
 void segmentedBar(Canvas& c, int x, int y, int w, int h, int percent, int segments,
                   uint16_t colour = theme::kOrange);
+// The speaker volume, grey while muted.
+void volumeBar(Canvas& c, int x, int y, int w, int h);
 void toggle(Canvas& c, int x, int y, bool on);
 // Fits a 30 x 30 pixel box at scale 1.
 void icon(Canvas& c, Icon icon, int cx, int cy, float scale, uint16_t colour, uint16_t background);

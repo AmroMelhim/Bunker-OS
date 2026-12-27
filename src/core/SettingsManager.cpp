@@ -12,7 +12,9 @@ bool SettingsManager::begin()
 {
     _ready = store.begin("bunkeros", false);
     if (_ready) {
-        _values.volume = constrain(store.getUChar("volume", _values.volume), 0, 100);
+        // Versions up to 0.2.1 saved finer steps; round those to the current ones.
+        const int volume = store.getUChar("volume", _values.volume) + config::kVolumeStep / 2;
+        _values.volume = constrain(volume / config::kVolumeStep * config::kVolumeStep, 0, 100);
         _values.muted = store.getBool("muted", _values.muted);
         _values.uiSounds = store.getBool("sounds", _values.uiSounds);
         _values.brightness =

@@ -116,9 +116,7 @@ void SettingsScreen::render(Canvas& c)
         const int row = first + i;
         const bool selected = row == _list.selected();
         char value[12] = "";
-        if (row == kVolume) {
-            snprintf(value, sizeof(value), "%d%%", values.volume);
-        } else if (row == kBrightness) {
+        if (row == kBrightness) {
             snprintf(value, sizeof(value), _editing ? "< %d%% >" : "%d%%", values.brightness);
         } else if (row == kSleep) {
             snprintf(value, sizeof(value), values.sleepMinutes == 0 ? "NEVER" : "%d MIN",
@@ -127,6 +125,9 @@ void SettingsScreen::render(Canvas& c)
             snprintf(value, sizeof(value), ">");
         }
         ui::listRow(c, i, selected, kLabels[row], value);
+        if (row == kVolume) {
+            ui::volumeBar(c, 200, ui::rowTop(i) + 7, 102, 10);
+        }
         if (row == kMute || row == kSounds || row == kMotion) {
             ui::toggle(c, 264, ui::rowTop(i) + 5,
                        row == kMute     ? values.muted

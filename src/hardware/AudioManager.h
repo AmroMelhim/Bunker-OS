@@ -62,7 +62,7 @@ private:
     mutable portMUX_TYPE _mux = portMUX_INITIALIZER_UNLOCKED;
     AudioSnapshot _shared;
     QueueHandle_t _queue = nullptr;
-    volatile float _gain = 0.36f;
+    volatile float _gain = 0.0f;
 
     // Audio task only
     int16_t* _recording = nullptr;

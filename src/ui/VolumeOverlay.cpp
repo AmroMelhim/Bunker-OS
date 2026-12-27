@@ -64,12 +64,8 @@ void VolumeOverlay::render(Canvas& c)
     const Settings& values = os().settings.get();
     constexpr int kX = 70;
     constexpr int kW = 180;
-    c.fillRect(kX, 3, kW, 32, kBackground);
-    c.drawRect(kX, 3, kW, 32, values.muted ? kTextMuted : kOrange);
-    char label[8];
-    snprintf(label, sizeof(label), "%d%%", values.volume);
-    ui::text(c, values.muted ? "MUTED" : label, kX + kW / 2, 18, ui::Font::Small, kText,
-             ui::Align::Centre);
-    ui::segmentedBar(c, kX + 8, 22, kW - 14, 8, values.volume, 20,
-                     values.muted ? kTextMuted : kOrange);
+    constexpr int kH = 18;
+    c.fillRect(kX, 3, kW, kH, kBackground);
+    c.drawRect(kX, 3, kW, kH, values.muted ? kTextMuted : kOrange);
+    ui::volumeBar(c, kX + 5, 8, kW - 8, kH - 10);
 }

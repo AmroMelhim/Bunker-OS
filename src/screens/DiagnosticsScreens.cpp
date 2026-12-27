@@ -171,9 +171,7 @@ void SpeakerTestScreen::render(Canvas& c)
     char value[24];
     ui::statusBar(c, "SPEAKER TEST");
     ui::text(c, "VOLUME", 12, 46, ui::Font::Body, kTextDim);
-    snprintf(value, sizeof(value), "%d%%", os().settings.get().volume);
-    ui::text(c, os().settings.get().muted ? "MUTED" : value, 308, 46, ui::Font::Body, kOrange,
-             ui::Align::Right);
+    ui::volumeBar(c, 160, 36, 150, 10);
     ui::text(c, "RECORDING", 12, 72, ui::Font::Body, kTextDim);
     snprintf(value, sizeof(value), "%.1f s",
              static_cast<float>(audio.recordedSamples) / config::kSampleRate);

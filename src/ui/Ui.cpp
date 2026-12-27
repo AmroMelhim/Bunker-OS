@@ -131,6 +131,13 @@ void segmentedBar(Canvas& c, int x, int y, int w, int h, int percent, int segmen
     }
 }
 
+void volumeBar(Canvas& c, int x, int y, int w, int h)
+{
+    const Settings& values = os().settings.get();
+    segmentedBar(c, x, y, w, h, values.volume, config::kVolumeSegments,
+                 values.muted ? kTextMuted : kOrange);
+}
+
 void toggle(Canvas& c, int x, int y, bool on)
 {
     c.fillRect(x, y, 34, 15, on ? kOrange : kDeepBlack);

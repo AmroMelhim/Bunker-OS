@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.2.1";
+constexpr char kVersion[] = "0.2.2";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -23,7 +23,9 @@ constexpr uint32_t kToastMs = 1800;
 constexpr uint32_t kSampleRate = 16000;
 constexpr uint32_t kMaxRecordingSeconds = 10;
 constexpr uint32_t kMinRecordingMs = 300;
-constexpr int kVolumeStep = 5;
+constexpr int kVolumeStep = 10;
+constexpr int kVolumeSegments = 100 / kVolumeStep;
+constexpr float kMaxOutputLevel = 0.85f;  // Full volume. The speaker distorts above this
 constexpr uint32_t kVolumeOverlayMs = 1500;
 
 // Settings
