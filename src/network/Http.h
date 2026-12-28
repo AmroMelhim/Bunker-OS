@@ -32,6 +32,7 @@ struct Reply {
     Part into[2];       // Where the reply's body goes, filled one after the other
     int status = 0;
     size_t length = 0;  // Of the body
+    int64_t date = 0;   // The server's clock, in seconds since 1970. 0 when it didn't say
 };
 
 using Stop = std::function<bool()>;

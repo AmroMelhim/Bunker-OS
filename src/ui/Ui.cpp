@@ -265,6 +265,76 @@ void ring(Canvas& c, int cx, int cy, int radius, int thickness, float from, floa
     }
 }
 
+void dial(Canvas& c, int cx, int cy, int radius, int thickness, float position, int steps,
+          uint16_t colour, uint16_t knob)
+{
+    constexpr float kTurn = 2.0f * static_cast<float>(M_PI);
+    constexpr float kStart = 0.125f;  // Of a turn, clockwise from the bottom
+    constexpr float kSweep = 0.75f;
+    const int segments = constrain(steps, 2, 40);
+    const float middle = radius - thickness / 2.0f;
+    position = constrain(position, 0.0f, 1.0f);
+    for (int y = -radius - 1; y <= radius + 1; ++y) {
+        for (int x = -radius - 1; x <= radius + 1; ++x) {
+            const float distance = sqrtf(static_cast<float>(x * x + y * y));
+            const float edge = thickness / 2.0f - fabsf(distance - middle);
+            if (edge <= -0.5f) {
+                continue;
+            }
+            float at = atan2f(-x, y) / kTurn;  // Clockwise from the bottom
+            at = ((at < 0.0f ? at + 1.0f : at) - kStart) / kSweep * segments;
+            if (at < 0.0f || at >= segments) {
+                continue;
+            }
+            const float inside = at - floorf(at);
+            const float gap =
+                min(inside, 1.0f - inside) * kTurn * kSweep * distance / segments - 0.9f;
+            const float alpha = min(1.0f, min(edge, gap) + 0.5f);
+            if (alpha > 0.03f) {
+                const bool lit = floorf(at) <= position * (segments - 1) + 0.01f;
+                c.drawPixel(cx + x, cy + y,
+                            c.alphaBlend(static_cast<uint8_t>(alpha * 255.0f),
+                                         lit ? colour : kPanelAlt, kBackground));
+            }
+        }
+    }
+    // On the middle of its segment
+    const float angle =
+        (kStart + kSweep * (position * (segments - 1) + 0.5f) / segments) * kTurn;
+    const int x = cx - lroundf(sinf(angle) * middle);
+    const int y = cy + lroundf(cosf(angle) * middle);
+    c.fillCircle(x, y, thickness / 2 + 4, kBackground);
+    c.fillCircle(x, y, thickness / 2 + 2, knob);
+}
+
+void playbackIcon(Canvas& c, Playback icon, int cx, int cy, uint16_t colour)
+{
+    switch (icon) {
+        case Playback::Play:
+            c.fillTriangle(cx - 4, cy - 5, cx - 4, cy + 5, cx + 5, cy, colour);
+            break;
+        case Playback::Pause:
+            c.fillRect(cx - 4, cy - 5, 3, 11, colour);
+            c.fillRect(cx + 2, cy - 5, 3, 11, colour);
+            break;
+        case Playback::Next:
+            c.fillTriangle(cx - 6, cy - 5, cx - 6, cy + 5, cx, cy, colour);
+            c.fillTriangle(cx, cy - 5, cx, cy + 5, cx + 6, cy, colour);
+            break;
+        case Playback::Previous:
+            c.fillTriangle(cx + 6, cy - 5, cx + 6, cy + 5, cx, cy, colour);
+            c.fillTriangle(cx, cy - 5, cx, cy + 5, cx - 6, cy, colour);
+            break;
+    }
+}
+
+void notice(Canvas& c, const char* headline, const char* detail)
+{
+    os().face.draw(c, 56, 78, 0.48f, kBackground);
+    text(c, headline, 212, 74, Font::Body, kText, Align::Centre, 212);
+    wrappedText(c, detail, 212, 95, 205, 17, 3, Font::Small, kTextDim);
+}
+
 void toggle(Canvas& c, int x, int y, bool on)
 {
     c.fillRect(x, y, 34, 15, on ? kOrange : kDeepBlack);
@@ -294,7 +364,8 @@ int ListState::firstVisible(int visibleRows)
 
 int rowTop(int visibleIndex) { return kContentTop + 1 + visibleIndex * kRowHeight; }
 
-void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, const char* value)
+void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, const char* value,
+             uint16_t valueColour)
 {
     const int y = rowTop(visibleIndex);
     if (selected) {
@@ -304,7 +375,7 @@ void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, cons
     }
     text(c, label, 12, y + 17, Font::Body, selected ? kText : kTextDim, Align::Left, 190);
     if (value != nullptr) {
-        text(c, value, 300, y + 17, Font::Body, kOrange, Align::Right);
+        text(c, value, 300, y + 17, Font::Body, valueColour, Align::Right);
     }
 }
 

@@ -18,6 +18,7 @@ struct NetworkStatus {
     int signalDbm = 0;
     char address[16] = "";
     char serverVersion[16] = "";
+    NetworkFeatures features;  // From the last successful check
 };
 
 class NetworkManager {
@@ -35,10 +36,11 @@ public:
 
     bool submit(Job job, void* owner, uint32_t ticket);
 
+    bool online() const;
+
     // Network task only
     BackendClient& backend() { return _backend; }
     const NetworkConfig& activeConfig() const { return _active; }
-    bool online() const;
     void reportProblem(AssistantError problem);  // A job found out before the next check
 
 private:

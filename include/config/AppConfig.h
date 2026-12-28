@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.5.0";
+constexpr char kVersion[] = "0.6.0";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -40,6 +40,15 @@ constexpr uint32_t kWifiRetryMs = 15000;
 constexpr uint32_t kServerCheckMs = 30000;       // While everything works
 constexpr uint32_t kServerRetryMs = 10000;       // While it doesn't
 constexpr uint32_t kAnswerPollMs = 350;
+
+// Home and music
+constexpr uint32_t kHomePollMs = 5000;           // Only while the screen that shows it is open
+constexpr uint32_t kMediaPollMs = 3000;
+constexpr uint32_t kReadAfterCommandMs = 2000;   // Devices take a moment to follow
+constexpr uint32_t kLyricsRetryMs = 20000;       // After the lyrics service failed
+// Moves the lyrics against the music. Raise it if the lines come too late, lower it (it may be
+// negative) if they come too early.
+constexpr int kLyricsOffsetMs = 0;
 
 // Alerts for finished timers
 constexpr int kAlertChimes = 20;  // Then the alert stays on the screen in silence

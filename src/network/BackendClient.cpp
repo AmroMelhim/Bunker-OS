@@ -146,7 +146,15 @@ ServerCheck BackendClient::check(const NetworkConfig& server, const Stop& stop)
     if (result.error != AssistantError::None) {
         return result;
     }
-    if (deserializeJson(json, _body) || !(json["assistant_voice"] | false)) {
+    if (deserializeJson(json, _body)) {
+        result.error = AssistantError::ServerStarting;
+        return result;
+    }
+    result.features.known = true;
+    result.features.controls = json["controls"] | false;
+    result.features.media = json["media"] | false;
+    result.features.lyrics = json["lyrics"] | false;
+    if (!(json["assistant_voice"] | false)) {
         result.error = AssistantError::ServerStarting;
     }
     return result;

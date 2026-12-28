@@ -302,6 +302,9 @@ void NetworkManager::checkServer(uint32_t now)
         Lock lock(_lock);
         first = result.error == AssistantError::None && !_status.serverChecked;
         _status.serverChecked = _status.serverChecked || result.error == AssistantError::None;
+        if (result.features.known) {
+            _status.features = result.features;
+        }
         if (result.version[0] != '\0') {
             _status.modelLoaded = result.modelLoaded;
             memcpy(_status.serverVersion, result.version, sizeof(_status.serverVersion));

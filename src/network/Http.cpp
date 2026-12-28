@@ -12,6 +12,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "network/Timestamps.h"
+
 namespace http {
 
 namespace {
@@ -196,6 +198,8 @@ Error readReply(Socket& socket, Reply& reply, uint32_t timeoutMs, const Stop& st
         if (strncasecmp(line, "content-length:", 15) == 0) {
             reply.length = strtoul(line + 15, nullptr, 10);
             lengthKnown = true;
+        } else if (strncasecmp(line, "date:", 5) == 0) {
+            reply.date = parseHttpDate(line + 5);
         }
     }
     if (!lengthKnown || reply.length > reply.into[0].size + reply.into[1].size) {
@@ -243,6 +247,7 @@ Error exchange(const Request& request, Reply& reply, const Stop& stop)
 {
     reply.status = 0;
     reply.length = 0;
+    reply.date = 0;
     Socket socket;
     Error error = socket.connectTo(request.host, request.port, stop);
     if (error != Error::None) {

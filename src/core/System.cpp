@@ -31,7 +31,7 @@ void System::begin()
     bootStep("AUDIO", audio.begin());
     registerApps(apps);
     bootStep("VOICE", beginVoice());
-    bootStep("NETWORK", network.begin());
+    bootStep("NETWORK", network.begin() && devices.begin());
     sound(Tone::Startup);
 
     Serial.printf("Bunker OS %s: PSRAM %u KB, free heap %u KB, supply %d mV\n", config::kVersion,
@@ -108,6 +108,14 @@ void System::loop()
     settings.update(now);
     console.update();
     assistant.update(now);
+    if (devices.update()) {
+        screens.invalidate();
+    }
+    const DeviceError failure = devices.takeFailure();
+    if (failure != DeviceError::None) {
+        screens.toast(deviceErrorText(failure));
+        sound(Tone::Error);
+    }
     notes.update(now);
     timers.update(now);
     screens.update(now);
@@ -137,6 +145,7 @@ void System::updateFace(uint32_t now)
     if (inputs.listening || inputs.speaking || inputs.thinking) {
         face.noteActivity(now);
     }
+    inputs.music = devices.musicShown() && devices.media().playing;
     inputs.focused = timers.focusing();
     inputs.levelPercent = sound.level.levelPercent;
     inputs.lowBattery =

@@ -14,6 +14,7 @@ struct AppInfo {
     const char* summary;    // Shown while the app is not built yet
     int plannedPhase;       // 0 when the app is available
     std::unique_ptr<Screen> (*create)();  // nullptr while the app is not built yet
+    bool (*hidden)();       // True while the server has it switched off. nullptr never hides it
 
     bool available() const { return create != nullptr; }
 };

@@ -10,10 +10,19 @@
 #include "network/NetworkConfig.h"
 #include "services/AssistantError.h"
 
+// What is switched on at the server
+struct NetworkFeatures {
+    bool known = false;
+    bool controls = false;
+    bool media = false;
+    bool lyrics = false;
+};
+
 struct ServerCheck {
     AssistantError error = AssistantError::ServerDown;
     bool modelLoaded = false;  // False makes the first answer slow
     char version[16] = "";
+    NetworkFeatures features;
 };
 
 // All texts are plain ASCII, ready to draw.

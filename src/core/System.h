@@ -13,6 +13,7 @@
 #include "hardware/PowerManager.h"
 #include "network/NetworkManager.h"
 #include "notes/NoteSession.h"
+#include "services/DeviceService.h"
 #include "services/NetworkAssistant.h"
 #include "services/NotesService.h"
 
@@ -41,6 +42,7 @@ public:
     NetworkManager network;
     SerialConsole console{network};
     NetworkAssistant assistant{network};
+    DeviceService devices{network};
 
     // Simulated until the backend stores notes
     MockNotesService notesService;

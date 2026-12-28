@@ -48,6 +48,14 @@ void volumeBar(Canvas& c, int x, int y, int w, int h);
 void ring(Canvas& c, int cx, int cy, int radius, int thickness, float from, float to,
           uint16_t colour);
 void toggle(Canvas& c, int x, int y, bool on);
+// A round slider that is open at the bottom, with a knob at position 0 to 1. steps is the number
+// of values it can have.
+void dial(Canvas& c, int cx, int cy, int radius, int thickness, float position, int steps,
+          uint16_t colour, uint16_t knob);
+enum class Playback : uint8_t { Previous, Play, Pause, Next };
+void playbackIcon(Canvas& c, Playback icon, int cx, int cy, uint16_t colour);
+// A whole screen saying why there is nothing to show, below the status bar.
+void notice(Canvas& c, const char* headline, const char* detail);
 // Fits a 30 x 30 pixel box at scale 1.
 void icon(Canvas& c, Icon icon, int cx, int cy, float scale, uint16_t colour, uint16_t background);
 
@@ -66,7 +74,8 @@ private:
 constexpr int kRowHeight = 25;
 constexpr int kVisibleRows = 5;
 int rowTop(int visibleIndex);
-void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, const char* value);
+void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, const char* value,
+             uint16_t valueColour = theme::kOrange);
 void scrollBar(Canvas& c, int first, int count);
 
 }  // namespace ui

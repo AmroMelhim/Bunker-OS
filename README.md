@@ -2,17 +2,19 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-Version 0.5.0 has the core of the operating system:
+Version 0.6.0 has the core of the operating system:
 
 - Animated face with 15 expressions that reacts to what the robot is doing
 - App launcher, settings and hardware diagnostics
 - Global speaker volume, sounds and saved settings
 - Hold-to-talk voice assistant that answers through a backend on your home server
 - Wi-Fi, set up over USB
+- Home: a lamp, a bulb and an air conditioner with timers, through the same server
+- Music: the song on your speaker, playback control and lyrics that follow it
 - Voice notes recorded in several takes
 - Focus sessions with breaks, a timer and a stopwatch
 
-The assistant needs the Bunker backend on the same network; everything else works without it. It speaks and shows English only. Notes are not turned into text yet, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
+The assistant, Home and Music need the Bunker backend on the same network; everything else works without it. The assistant speaks and shows English only. Notes are not turned into text yet, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
 
 ## Hardware
 
@@ -90,6 +92,12 @@ While the assistant is open, red cancels at any point, green repeats the reply, 
 
 In a voice note, hold orange to record a part, release to pause, and hold again to add another. The knob picks a part and plays it. Green saves. Red asks whether to save or discard. Holding red goes home and keeps the note as a draft. All notes together can hold 3 minutes.
 
+In Home, press the knob to switch the lamp or the bulb. For brightness, warmth and everything on the AC page, press, turn to choose, and press again to send. Nothing is sent before that second press, and red puts the old value back. The bulb can't report its brightness and warmth, so the robot shows the last ones it sent, or NOT KNOWN after a restart. A new value shows at once; if the server or the device refuses it, the old one returns with a message. On the AC page, green cancels the running timers, and pressing the knob on TIMER sets a new one of up to 24 hours.
+
+In Music, turn the knob to choose previous, play or next, and press it. Timed lyrics follow the song. Lyrics without times can be scrolled: green switches the knob between scrolling and the buttons. If lines come early or late, change `kLyricsOffsetMs` in `include/config/AppConfig.h`. The fonts have only English letters: accents are left out, and lyrics in other scripts, such as Arabic or Hebrew, can't be shown.
+
+Home and Music ask the server for news only while they are open. A feature that is switched off on the server is hidden, and so is its tile.
+
 In Focus, the focus session, the timer and the stopwatch run independently and keep running in other apps. Turn the knob to set the time and press it to start or pause. Green resets a paused clock. A break follows each focus session, and a long break follows every fourth one. When a clock finishes, the robot chimes for up to a minute and shows an alert over any screen; during a recording or an assistant reply the alert waits. The lengths are saved, but running clocks are lost when the robot restarts.
 
 To test the microphone and speaker with your own voice, open Settings > Diagnostics > Record + play.
@@ -108,19 +116,19 @@ No battery is fitted yet, so the battery level is a fixed placeholder. After fit
 | `src/core` | Input events, navigation, app list, settings, startup |
 | `src/hardware` | Display, audio and power |
 | `src/network` | Wi-Fi, the backend's HTTP API and the USB setup |
-| `src/services` | The assistant, and the notes interface with a simulated version |
+| `src/services` | The assistant, the lights, AC and music, and the notes interface with a simulated version |
 | `src/notes` | Note storage and recording |
 | `src/focus` | Focus session, timer and stopwatch |
 | `src/face` | Face engine: expressions, transitions and idle behaviour |
 | `src/ui` | Drawing components, volume, voice and alert overlays |
 | `src/screens` | One class per screen |
-| `test` | Host tests for input, note storage, timers and network setup: `pio test -e native` |
+| `test` | Host tests for input, note storage, timers, network setup, devices and lyrics: `pio test -e native` |
 
 To add an app, write a class derived from `Screen` (`src/core/Screen.h`) and add an entry to `src/core/Apps.cpp`. The launcher, pages and navigation pick it up.
 
 The face engine picks the expression from what the robot is doing (`System::updateFace`). Screens draw it at any size, and can ask for a short reaction with `os().face.react(...)`. Settings > Diagnostics > Face shows every expression.
 
-All drawing happens in the main loop. Buttons, audio and the network each run in their own task, so none of them stalls the screen.
+All drawing happens in the main loop. Buttons, audio, the assistant's network calls and the calls for Home and Music each run in their own task, so none of them stalls the screen, and a slow device doesn't hold up the assistant.
 
 ## API keys
 
