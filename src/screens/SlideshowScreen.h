@@ -14,6 +14,7 @@ public:
     void render(Canvas& c) override;
     bool animated() const override;
     bool showsFace() const override { return _slide == kAssistant && !_showStatus; }
+    bool showsWeather() const override { return _slide == kWeather; }
     Expression face() const override;
 
 private:

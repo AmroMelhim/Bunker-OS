@@ -84,6 +84,7 @@ bool VoiceOverlay::canReplay() const { return os().assistant.reply().samples > 0
 void VoiceOverlay::replay()
 {
     if (canReplay()) {
+        _aboutWeather = false;
         speak();
     }
 }
@@ -127,6 +128,7 @@ void VoiceOverlay::update(uint32_t now)
 
         case Phase::Thinking:
             if (os().assistant.state() == RequestState::Success) {
+                _aboutWeather = os().assistant.reply().aboutWeather && os().screens.openWeather();
                 if (canReplay()) {
                     speak();
                 } else {

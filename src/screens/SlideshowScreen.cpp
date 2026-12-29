@@ -142,7 +142,9 @@ void SlideshowScreen::backToFace()
 
 void SlideshowScreen::watch() const
 {
-    os().devices.watch(_slide == kHome ? DeviceService::Watch::Home : DeviceService::Watch::Nothing);
+    os().devices.watch(_slide == kHome      ? DeviceService::Watch::Home
+                       : _slide == kWeather ? DeviceService::Watch::Weather
+                                            : DeviceService::Watch::Nothing);
 }
 
 void SlideshowScreen::onResume()

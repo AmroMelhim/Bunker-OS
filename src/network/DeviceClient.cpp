@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include "config/AppConfig.h"
 #include "network/PlainText.h"
 #include "network/Timestamps.h"
 
@@ -227,6 +228,56 @@ DeviceError DeviceClient::readLyrics(const NetworkConfig& server, Lyrics& lyrics
         lyrics.add(line["time"] | 0.0f, length);
     }
     lyrics.readable = lost <= kept;
+    return DeviceError::None;
+}
+
+DeviceError DeviceClient::readWeather(const NetworkConfig& server, Weather& weather,
+                                      const Stop& stop)
+{
+    http::Request request;
+    request.path = "/api/v1/weather";
+    request.replyTimeoutMs = config::kWeatherReplyMs;
+    http::Reply reply;
+    const DeviceError error = exchange(server, request, _body, kBodySize, reply, stop);
+    if (error != DeviceError::None) {
+        return error;
+    }
+    Weather found;
+    found.at = http::clockMs();
+    JsonDocument json(&bigAllocator);
+    if (deserializeJson(json, _body)) {
+        return DeviceError::Other;
+    }
+    // Nothing is filled in for a value that is missing, so one of them spoils the reply.
+    bool complete = true;
+    const auto celsius = [&complete](JsonVariantConst value, int& into) {
+        complete = complete && value.is<int>() && value.as<int>() > -100 && value.as<int>() < 100;
+        into = value.as<int>();
+    };
+    const auto flag = [&complete](JsonVariantConst value, bool& into) {
+        complete = complete && value.is<bool>();
+        into = value.as<bool>();
+    };
+    celsius(json["now"], found.now);
+    celsius(json["high"], found.high);
+    celsius(json["low"], found.low);
+    static const char* const kPartKeys[Weather::kParts] = {"morning", "noon", "evening", "night"};
+    for (int i = 0; i < Weather::kParts; ++i) {
+        celsius(json["parts"][kPartKeys[i]], found.parts[i]);
+    }
+    flag(json["clear"], found.clear);
+    flag(json["clouds"], found.clouds);
+    flag(json["rain"], found.rain);
+    flag(json["snow"], found.snow);
+    flag(json["wind"], found.wind);
+    flag(json["storm"], found.storm);
+    flag(json["is_day"], found.isDay);
+    found.updated = parseIsoTime(json["updated"] | "");
+    found.received = reply.date;
+    if (!complete || found.updated == 0 || found.received == 0) {
+        return DeviceError::Other;
+    }
+    weather = found;
     return DeviceError::None;
 }
 

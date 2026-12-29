@@ -46,6 +46,17 @@ void ScreenManager::goHome()
     _dirty = true;
 }
 
+bool ScreenManager::openWeather()
+{
+    if (os().devices.weather() == nullptr) {
+        return false;
+    }
+    if (!_stack.back()->showsWeather()) {
+        push(os().apps.find("weather")->open());
+    }
+    return true;
+}
+
 void ScreenManager::showVolume(int step)
 {
     _volume.open(step);
@@ -124,9 +135,9 @@ void ScreenManager::render(Canvas& c, uint32_t now)
     _dirty = false;
     _renderedAt = now;
     c.fillSprite(theme::kBackground);
-    if (_voice.isOpen()) {
+    if (_voice.isOpen() && !_voice.showsScreen()) {
         _voice.render(c);
-    } else if (_alert.visible()) {
+    } else if (_alert.visible() && !_voice.isOpen()) {
         _alert.render(c);
     } else {
         _stack.back()->render(c);

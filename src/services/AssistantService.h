@@ -11,6 +11,7 @@ struct AssistantReply {
     AssistantError error = AssistantError::None;
     char question[200] = "";         // What was heard. Known before the answer is
     char text[600] = "";
+    bool aboutWeather = false;
     const int16_t* audio = nullptr;  // 16 kHz mono, valid until the next submit()
     uint32_t samples = 0;            // 0 when there is only text
 };

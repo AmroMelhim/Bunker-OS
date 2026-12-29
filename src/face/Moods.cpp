@@ -44,9 +44,10 @@ Expression weather(const Weather& weather)
 {
     Mood moods[kMostWeatherMoods];
     const int count = weatherMoods(weather, moods);
-    uint32_t key = weather.now;
-    for (const char* text = weather.name; *text != '\0'; ++text) {
-        key = key * 31 + *text;
+    // Only a change that matters for the faces starts a new one
+    uint32_t key = count;
+    for (int i = 0; i < count; ++i) {
+        key = key * 64 + static_cast<uint32_t>(moods[i].face);
     }
     return weatherCycle.at(millis(), moods, count, key, random(1000000));
 }

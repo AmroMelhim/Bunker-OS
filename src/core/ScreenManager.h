@@ -16,6 +16,7 @@ public:
     void push(std::unique_ptr<Screen> screen);
     void pop();     // Does nothing on the home screen
     void goHome();
+    bool openWeather();  // False when there is no weather to show
     VoiceOverlay& voice() { return _voice; }
     bool faceVisible() const
     {

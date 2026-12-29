@@ -30,6 +30,13 @@ bool musicHidden()
     return features.known && !features.media;
 }
 
+bool weatherHidden()
+{
+    const NetworkFeatures features = os().network.status().features;
+    return features.known &&
+           (!features.weather || os().devices.weatherProblem() == DeviceError::NotConfigured);
+}
+
 }  // namespace
 
 void registerApps(AppRegistry& registry)
@@ -41,7 +48,7 @@ void registerApps(AppRegistry& registry)
         {"music", "MUSIC", Icon::Music, "", 0, make<MusicScreen>, musicHidden},
         {"notes", "NOTES", Icon::Notes, "", 0, make<NotesScreen>, nullptr},
         {"calendar", "CALENDAR", Icon::Calendar, "Today's events and reminders.", 4, nullptr, nullptr},
-        {"weather", "WEATHER", Icon::Weather, "", 0, make<WeatherScreen>, nullptr},
+        {"weather", "WEATHER", Icon::Weather, "", 0, make<WeatherScreen>, weatherHidden},
         {"assistant", "ASSISTANT", Icon::Assistant, "", 0, make<AssistantScreen>, nullptr},
         {"homelab", "HOMELAB", Icon::Server, "Server and service status.", 4, nullptr, nullptr},
         {"tasks", "TASKS", Icon::Tasks, "Your to-do list.", 4, nullptr, nullptr},

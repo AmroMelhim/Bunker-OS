@@ -82,6 +82,14 @@ void DeviceService::refresh()
     }
 }
 
+void DeviceService::refreshWeather()
+{
+    _weatherAsked = true;
+    if (_task != nullptr) {
+        xTaskNotifyGive(_task);
+    }
+}
+
 bool DeviceService::send(DeviceCommand command)
 {
     if (_task == nullptr) {
@@ -130,6 +138,11 @@ void DeviceService::rebuild()
             slot.command.applyTo(_media);
         }
     }
+}
+
+const Weather* DeviceService::weather() const
+{
+    return _weather.usable(clock()) ? &_weather : nullptr;
 }
 
 bool DeviceService::update()
@@ -182,6 +195,16 @@ bool DeviceService::update()
                         known = false;
                     }
                 }
+            }
+        }
+        if (_weatherNew) {
+            _weatherNew = false;
+            changed = true;
+            _weatherProblem = _weatherError;
+            if (_weatherError == DeviceError::None) {
+                _weather = _readWeather;
+            } else if (_weatherError == DeviceError::NotConfigured) {
+                _weather = Weather();  // Switched off, so the old values go too
             }
         }
         if (_lyricsNew) {
@@ -263,8 +286,9 @@ bool DeviceService::interrupted(Watch watching) const
 void DeviceService::poll()
 {
     const Watch watching = _watch;
-    if (watching == Watch::Nothing) {
+    if (watching == Watch::Nothing || watching == Watch::Weather) {
         _polled = watching;
+        pollWeather();
         return;
     }
     if (!_network.online()) {
@@ -331,6 +355,52 @@ void DeviceService::poll()
             publishLyrics(_song != 0 ? LyricsState::Loading : LyricsState::None, nullptr);
         }
     }
+}
+
+// Now and then while nothing else needs the task, so the weather is ready when its slide opens.
+void DeviceService::pollWeather()
+{
+    const bool asked = _weatherAsked;
+    _weatherAsked = false;
+    const NetworkFeatures features = _network.status().features;
+    if (!_network.online() || !features.known || !features.weather) {
+        return;
+    }
+    const uint32_t waited = millis() - _weatherTriedAt;
+    const bool good = _lastWeatherError == DeviceError::None && _lastWeather.usable(clock());
+    const bool off = _lastWeatherError == DeviceError::NotConfigured;
+    // The values just got too old, or it is past midnight. A press also asks again at once, unless
+    // it was the weather service itself that failed.
+    const bool now = !_weatherTried || (!good && _lastWeatherError == DeviceError::None) ||
+                     (asked && !good && _lastWeatherError != DeviceError::Unavailable);
+    if (!now && waited < (good || off ? config::kWeatherPollMs : config::kWeatherRetryMs)) {
+        return;
+    }
+    Weather weather;
+    _server = _network.config();
+    DeviceError error = _client.readWeather(_server, weather, [this] {
+        return _commandWaiting || _watch == Watch::Home || _watch == Watch::Media ||
+               !_network.online();
+    });
+    if (error == DeviceError::Stopped) {
+        return;  // Tried again as soon as there is time
+    }
+    if (error == DeviceError::None && !weather.usable(clock())) {
+        error = DeviceError::Unavailable;  // Already too old when it came
+    }
+    if (error != DeviceError::None && error != _lastWeatherError) {
+        Serial.printf("DEVICES: no weather, %s\n", errorName(error));
+    }
+    _weatherTried = true;
+    _weatherTriedAt = millis();
+    _lastWeatherError = error;
+    if (error == DeviceError::None) {
+        _lastWeather = weather;
+    }
+    Lock lock(_lock);
+    _weatherNew = true;
+    _weatherError = error;
+    _readWeather = weather;
 }
 
 // Once for each song. Only a failure is tried again, after a while.

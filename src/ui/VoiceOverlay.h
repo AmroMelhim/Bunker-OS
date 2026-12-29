@@ -14,6 +14,8 @@ public:
     void onInput(InputEvent event);
     void update(uint32_t now);
     void render(Canvas& c);
+    // The answer is about the weather, so its page is shown while the robot speaks
+    bool showsScreen() const { return _aboutWeather && _phase == Phase::Speaking; }
 
     bool canReplay() const;
     void replay();  // Speaks the last reply again
@@ -28,6 +30,7 @@ private:
     void speak();
 
     Phase _phase = Phase::Closed;
+    bool _aboutWeather = false;
     uint32_t _ticket = 0;
     uint32_t _errorsBefore = 0;
     uint32_t _submittedAt = 0;

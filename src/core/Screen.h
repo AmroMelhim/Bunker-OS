@@ -27,6 +27,9 @@ public:
     // True when the large face is visible, which lets the robot fall asleep on this screen.
     virtual bool showsFace() const { return false; }
 
+    // True while the weather page is open, so an answer about it doesn't open it again.
+    virtual bool showsWeather() const { return false; }
+
     // The face that fits this screen now. Count leaves it to the robot's own mood.
     virtual Expression face() const { return Expression::Count; }
 

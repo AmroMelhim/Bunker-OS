@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.7.5";
+constexpr char kVersion[] = "0.8.0";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -57,6 +57,16 @@ constexpr uint32_t kLyricsRetryMs = 20000;       // After the lyrics service fai
 // Moves the lyrics against the music. Raise it if the lines come too late, lower it (it may be
 // negative) if they come too early.
 constexpr int kLyricsOffsetMs = 0;
+
+// Weather
+constexpr uint32_t kWeatherReplyMs = 8000;       // The server itself waits up to 5 seconds
+constexpr uint32_t kWeatherPollMs = 15 * 60000;  // The server has nothing newer before that
+constexpr uint32_t kWeatherRetryMs = 60000;
+constexpr int kWeatherKeepSeconds = 3 * 3600;    // Then it is too old to show
+constexpr int kWeatherOldSeconds = 30 * 60;      // From here on the screen shows its age
+// Local time minus UTC in hours, in winter and in summer. Only used to notice midnight: a new day
+// in either of them counts.
+constexpr int kUtcOffsets[] = {2, 3};
 
 // Alerts for finished timers
 constexpr int kAlertChimes = 20;  // Then the alert stays on the screen in silence

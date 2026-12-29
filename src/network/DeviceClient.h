@@ -1,4 +1,4 @@
-// The backend's calls for the lights, the AC and the music. Every call blocks until it is done or
+// The backend's calls for the lights, the AC, the music and the weather. Every call blocks until it is done or
 // stop() returns true, so only the device task uses it. No Arduino code, so it can also run on a
 // PC against a test server.
 #pragma once
@@ -7,6 +7,7 @@
 #include "network/NetworkConfig.h"
 #include "services/DeviceState.h"
 #include "services/Lyrics.h"
+#include "services/Weather.h"
 
 class DeviceClient {
 public:
@@ -17,6 +18,7 @@ public:
     DeviceError readHome(const NetworkConfig& server, HomeState& home, const Stop& stop);
     DeviceError readMedia(const NetworkConfig& server, MediaState& media, const Stop& stop);
     DeviceError readLyrics(const NetworkConfig& server, Lyrics& lyrics, const Stop& stop);
+    DeviceError readWeather(const NetworkConfig& server, Weather& weather, const Stop& stop);
     DeviceError send(const NetworkConfig& server, const DeviceCommand& command, const Stop& stop);
 
     const char* lastMessage() const { return _message; }  // The server's reason for a refusal

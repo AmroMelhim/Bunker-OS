@@ -72,6 +72,10 @@ void NetworkAssistant::publish(uint32_t ticket, const Answer& answer, bool finis
     _incoming.error = answer.error;
     memcpy(_incoming.question, answer.question, sizeof(_incoming.question));
     memcpy(_incoming.text, answer.text, sizeof(_incoming.text));
+    // The server asks Home Assistant first about everything except the weather.
+    const NetworkFeatures features = _network.status().features;
+    _incoming.aboutWeather = finished && answer.error == AssistantError::None &&
+                             features.weather && features.homeControl && !answer.triedHome;
     _incoming.audio = _audio;
     _incoming.samples = answer.samples;
     _incomingSeconds = (answer.sendMs + answer.workMs + answer.fetchMs) / 1000.0f;

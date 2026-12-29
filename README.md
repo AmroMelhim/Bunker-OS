@@ -2,10 +2,10 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-Version 0.7.5 has the core of the operating system:
+Version 0.8.0 has the core of the operating system:
 
 - Home slideshow of the main apps, turned with the knob
-- Animated face with 45 expressions that reacts to what the robot is doing, and to the weather, the music and your focus sessions
+- Animated face with 46 expressions that reacts to what the robot is doing, and to the weather, the music and your focus sessions
 - App launcher, settings and hardware diagnostics
 - Global speaker volume, sounds and saved settings
 - Hold-to-talk voice assistant that answers through a backend on your home server
@@ -14,9 +14,9 @@ Version 0.7.5 has the core of the operating system:
 - Music: the song on your speaker, playback and volume control, and lyrics that follow it
 - Voice notes recorded in several takes
 - Focus sessions with breaks, a timer and a stopwatch
-- Weather: faces and a small table for today, with built-in test weather until the server has the real one
+- Weather: today's temperatures through the same server, with faces that match the sky
 
-The assistant, Home and Music need the Bunker backend on the same network; everything else works without it. The assistant speaks and shows English only. Notes are not turned into text yet, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
+The assistant, Home, Music and Weather need the Bunker backend on the same network; everything else works without it. The assistant speaks and shows English only. Notes are not turned into text yet, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
 
 ## Hardware
 
@@ -120,7 +120,9 @@ In Home, press the knob to switch the lamp, the bulb or the AC. The AC comes bac
 
 In Music, the controls disappear after a few seconds. Turn or press the knob to bring them back, then choose previous, play, next, lyrics or volume and press. Lyrics fill the whole screen; the song's name shows only with the controls. Timed lyrics follow the song, and lyrics without times move along at an even pace. The volume button opens a bar for your speaker: turn to change it, and press or red to close it. The server doesn't report the speaker's volume, so until the robot has set it once the bar shows a question mark and starts low, at `kMusicVolumeGuess`. If lines come early or late, change `kLyricsOffsetMs` in `include/config/AppConfig.h`. The fonts have only English letters: accents are left out, and lyrics in other scripts, such as Arabic or Hebrew, can't be shown.
 
-In Weather, turn the knob for another test weather and press it for another face. The test weathers and the rules for the faces are in `src/services/Weather.h`.
+When you ask the assistant about the weather, the Weather page opens and the robot answers from there. It stays open afterwards; red goes back to where you were.
+
+In Weather, turn or press the knob for another face. The rules for the faces are in `src/services/Weather.h`. The robot asks the server for the weather every 15 minutes, or a minute after a failure. If that keeps failing, the last values stay with their age beside them, until they are 3 hours old or midnight passes. The robot doesn't know its time zone, so set `kUtcOffsets` in `include/config/AppConfig.h` to your winter and summer time.
 
 Home and Music ask the server for news only while they are open. A feature that is switched off on the server is hidden, and so is its tile.
 

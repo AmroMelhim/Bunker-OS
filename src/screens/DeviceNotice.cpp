@@ -50,10 +50,33 @@ bool deviceNotice(Canvas& c, bool known, bool music)
     return true;
 }
 
+void weatherNotice(Canvas& c)
+{
+    const NetworkStatus status = os().network.status();
+    const DeviceError problem = os().devices.weatherProblem();
+    Reason reason = reasonFor(status.wifi ? AssistantError::None : status.problem, problem, false);
+    if (status.wifi) {
+        if (problem == DeviceError::NotConfigured) {
+            reason.detail = "Weather is off on the server.";
+        } else if (problem == DeviceError::Unavailable) {
+            reason = {"NO WEATHER RIGHT NOW", "Trying again every minute."};
+        } else if (problem == DeviceError::None && !status.features.known &&
+                   status.problem != AssistantError::None &&
+                   status.problem != AssistantError::Connecting) {
+            // The server has to say first that it has weather
+            reason = {assistantErrorText(status.problem), kRetrying};
+        } else if (reason.detail == kRetrying) {
+            reason.detail = "Trying again every minute.";
+        }
+    }
+    ui::notice(c, reason.headline, reason.detail);
+}
+
 void retryDevices()
 {
     os().network.retry();
     os().devices.refresh();
+    os().devices.refreshWeather();
     os().sound(Tone::Select);
 }
 

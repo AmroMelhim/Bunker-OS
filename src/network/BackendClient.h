@@ -16,6 +16,8 @@ struct NetworkFeatures {
     bool controls = false;
     bool media = false;
     bool lyrics = false;
+    bool weather = false;
+    bool homeControl = false;  // Spoken commands go to Home Assistant first
 };
 
 struct ServerCheck {
@@ -30,6 +32,7 @@ struct Answer {
     AssistantError error = AssistantError::None;
     char question[200] = "";  // What the server heard
     char text[600] = "";
+    bool triedHome = false;   // Home Assistant had the first look at the question
     uint32_t samples = 0;     // 0 when the server could not speak the answer
     uint32_t sendMs = 0;
     uint32_t workMs = 0;      // From accepted to answered

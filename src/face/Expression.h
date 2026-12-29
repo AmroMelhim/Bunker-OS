@@ -12,6 +12,7 @@ enum class Expression : uint8_t {
     Bubblegum,
     // Weather
     Cold, Cosy, Rainy, Snowy, Sweating, Melting, Sunny, Cloudy, Windy, Stormy,
+    Moonlit,
     // Focus and breaks
     Reading, WorkingOut, Coffee, Relaxed,
     // Music

@@ -208,34 +208,109 @@ void test_moods_do_not_repeat()
     TEST_ASSERT_TRUE(pickMood(moods, 0, 7, Expression::Cold) == Expression::Idle);
 }
 
+namespace {
+
+Weather sky(int now, const char* flags, bool day = true)
+{
+    Weather weather;
+    weather.now = now;
+    weather.isDay = day;
+    for (; *flags != '\0'; ++flags) {
+        (*flags == 'c'   ? weather.clear
+         : *flags == 'o' ? weather.clouds
+         : *flags == 'r' ? weather.rain
+         : *flags == 's' ? weather.snow
+         : *flags == 'w' ? weather.wind
+                         : weather.storm) = true;
+    }
+    return weather;
+}
+
+struct Shown {
+    int most = 0;
+    int times[static_cast<int>(Expression::Count)] = {};
+    int of(Expression face) const { return times[static_cast<int>(face)]; }
+};
+
+// An hour of it, 50 ms at a time
+Shown watch(const Weather& weather)
+{
+    Mood moods[kMostWeatherMoods];
+    const int count = weatherMoods(weather, moods);
+    TEST_ASSERT_TRUE(count >= 2 && count <= kMostWeatherMoods);
+    MoodCycle cycle;
+    Shown shown;
+    uint32_t seed = 1;
+    for (int i = 0; i < 72000; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        const Expression face = cycle.at(i * 50, moods, count, 0, (seed >> 8) % 1000000);
+        ++shown.times[static_cast<int>(face)];
+    }
+    for (int i = 0; i < static_cast<int>(Expression::Count); ++i) {
+        shown.most = shown.times[i] > shown.times[shown.most] ? i : shown.most;
+    }
+    return shown;
+}
+
+}  // namespace
+
 void test_weather_faces()
 {
-    for (const Weather& weather : kTestWeathers) {
-        Mood moods[kMostWeatherMoods];
-        const int count = weatherMoods(weather, moods);
-        TEST_ASSERT_TRUE(count >= 2 && count <= kMostWeatherMoods);
-        // An hour of it, 50 ms at a time
-        MoodCycle cycle;
-        uint32_t seed = 1;
-        int sky = 0;
-        int cold = 0;
-        constexpr int kTicks = 72000;
-        for (int i = 0; i < kTicks; ++i) {
-            seed = seed * 1664525u + 1013904223u;
-            const Expression face = cycle.at(i * 50, moods, count, 0, (seed >> 8) % 1000000);
-            sky += face == Expression::Rainy || face == Expression::Snowy ||
-                   face == Expression::Stormy || face == Expression::Windy;
-            cold += face == Expression::Cold || face == Expression::Cosy;
-        }
-        if (weather.rain || weather.snow) {
-            TEST_ASSERT_TRUE(sky > kTicks / 2);
-        }
-        if (weather.now < kColdBelow) {
-            TEST_ASSERT_TRUE(cold > kTicks / 10);
-        } else {
-            TEST_ASSERT_EQUAL_INT(0, cold);
+    struct Case {
+        const char* flags;
+        bool day;
+        Expression most;
+        const char* name;
+    };
+    const Case cases[] = {
+        {"tsrwoc", true, Expression::Stormy, "STORM"}, {"tr", false, Expression::Stormy, "STORM"},
+        {"srwoc", true, Expression::Snowy, "SNOW"},    {"rwoc", true, Expression::Rainy, "RAIN"},
+        {"woc", true, Expression::Windy, "WINDY"},     {"oc", true, Expression::Cloudy, "CLOUDY"},
+        {"c", true, Expression::Sunny, "SUNNY"},       {"c", false, Expression::Moonlit, "CLEAR"},
+    };
+    for (const Case& test : cases) {
+        for (int now : {-20, 5, 18, 35}) {
+            const Weather weather = sky(now, test.flags, test.day);
+            const Shown shown = watch(weather);
+            TEST_ASSERT_EQUAL_INT(static_cast<int>(test.most), shown.most);
+            TEST_ASSERT_EQUAL_STRING(test.name, weather.name());
+            TEST_ASSERT_EQUAL(now < kColdBelow, shown.of(Expression::Cold) > 0);
+            TEST_ASSERT_EQUAL(now >= kHotFrom, shown.of(Expression::Sweating) > 0);
+            TEST_ASSERT_TRUE(test.day || shown.of(Expression::Sunny) == 0);
         }
     }
+    // Nothing special in the sky
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(Expression::Idle), watch(sky(18, "")).most);
+    TEST_ASSERT_EQUAL_STRING("COLD", sky(5, "").name());
+    TEST_ASSERT_EQUAL_STRING("HOT", sky(30, "").name());
+    TEST_ASSERT_EQUAL_STRING("MILD", sky(18, "").name());
+    watch(sky(5, ""));
+}
+
+void test_weather_gets_too_old()
+{
+    TEST_ASSERT_FALSE(Weather().usable(0));  // None yet
+    Weather weather;
+    weather.received = utcSeconds(2026, 12, 29, 10, 0, 0);
+    weather.updated = weather.received - 600;
+    weather.at = 4294967000u;  // The robot's clock starts again soon after
+    const auto after = [&weather](int seconds) { return weather.at + seconds * 1000u; };
+    TEST_ASSERT_EQUAL_INT(600, static_cast<int>(weather.age(after(0))));
+    TEST_ASSERT_EQUAL_INT(4200, static_cast<int>(weather.age(after(3600))));
+    TEST_ASSERT_TRUE(weather.usable(after(3 * 3600 - 601)));
+    TEST_ASSERT_FALSE(weather.usable(after(3 * 3600 - 600)));
+
+    // Midnight in winter is 22:00 UTC, in summer 21:00
+    weather.received = weather.updated = utcSeconds(2026, 12, 29, 21, 50, 0);
+    TEST_ASSERT_TRUE(weather.usable(after(599)));
+    TEST_ASSERT_FALSE(weather.usable(after(600)));
+    weather.received = weather.updated = utcSeconds(2026, 7, 1, 20, 50, 0);
+    TEST_ASSERT_TRUE(weather.usable(after(599)));
+    TEST_ASSERT_FALSE(weather.usable(after(600)));
+    // Read just after midnight, but fetched by the server just before: still today's
+    weather.received = utcSeconds(2026, 12, 29, 22, 1, 0);
+    weather.updated = weather.received - 300;
+    TEST_ASSERT_TRUE(weather.usable(after(60)));
 }
 
 int main()
@@ -253,5 +328,6 @@ int main()
     RUN_TEST(test_ac_out_of_reach);
     RUN_TEST(test_moods_do_not_repeat);
     RUN_TEST(test_weather_faces);
+    RUN_TEST(test_weather_gets_too_old);
     return UNITY_END();
 }

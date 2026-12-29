@@ -66,7 +66,7 @@ const char* expressionName(Expression expression)
         "CROSS-EYED", "WINK", "PONDERING", "DERP", "WHISTLING", "DIZZY", "EYE ROLL", "LOVE",
         "SUSPICIOUS", "GLITCH", "BUBBLEGUM",
         "COLD", "COSY", "RAINY", "SNOWY", "SWEATING", "MELTING", "SUNNY", "CLOUDY", "WINDY",
-        "STORMY",
+        "STORMY", "MOONLIT",
         "READING", "WORKING OUT", "COFFEE", "RELAXED",
         "HEADPHONES", "SINGING", "DANCING",
         "PLANNING", "WRITING"};
@@ -498,6 +498,17 @@ FaceEngine::Pose FaceEngine::target(uint32_t now, const FaceInputs& inputs)
             pose.mouthWidth = 0.6f;
             pose.mouthOpen = flash ? 14.0f : 0.0f;
             pose.mouthWave = flash ? 0.0f : 3.0f;
+            break;
+        }
+
+        case Expression::Moonlit: {
+            // Looks up at the moon, a little sleepy
+            const float look = 0.5f + 0.5f * sinf(t * 0.5f);
+            left.x = right.x = 3.0f + look * 11.0f;
+            left.y = right.y = 2.0f - look * 6.0f;
+            left.lid = right.lid = 0.28f + 0.06f * sinf(t * 0.8f);
+            pose.mouthCurve = 6.0f;
+            pose.mouthWidth = 0.7f;
             break;
         }
 

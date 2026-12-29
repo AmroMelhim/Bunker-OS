@@ -1,75 +1,94 @@
-// Today's weather and the faces that go with it. The backend has no weather yet, so the test
-// weathers below stand in for it. No hardware access, so it runs in host tests.
+// Today's weather from the server and the faces that go with it. No hardware access, so it runs
+// in host tests.
 #pragma once
 
+#include <stdint.h>
+
+#include "config/AppConfig.h"
 #include "face/MoodCycle.h"
+
+constexpr int kColdBelow = 12;  // Degrees Celsius
+constexpr int kHotFrom = 28;
 
 struct Weather {
     static constexpr int kParts = 4;  // Morning, noon, evening, night
 
-    const char* name;
-    int now;  // Degrees Celsius
-    int parts[kParts];
-    bool clear, clouds, rain, snow, wind, storm;
+    int now = 0;  // Degrees Celsius
+    int high = 0;
+    int low = 0;
+    int parts[kParts] = {};
+    // The sky right now. Several can be true, or none
+    bool clear = false;
+    bool clouds = false;
+    bool rain = false;
+    bool snow = false;
+    bool wind = false;
+    bool storm = false;
+    bool isDay = true;
 
-    int low() const
+    int64_t updated = 0;   // When the server got it. This and the next in seconds since 1970, UTC
+    int64_t received = 0;  // When the robot got it, by the server's clock
+    uint32_t at = 0;       // The same moment by the robot's own clock, in milliseconds
+
+    int64_t time(uint32_t clock) const { return received + (clock - at) / 1000; }
+    int64_t age(uint32_t clock) const
     {
-        int value = parts[0];
-        for (int part : parts) value = part < value ? part : value;
-        return value;
+        const int64_t age = time(clock) - updated;
+        return age < 0 ? 0 : age;
     }
-    int high() const
+    // False once it is too old or from an earlier day. The server only sends today's weather, so
+    // the day it arrived counts.
+    bool usable(uint32_t clock) const
     {
-        int value = parts[0];
-        for (int part : parts) value = part > value ? part : value;
-        return value;
+        if (received == 0 || age(clock) >= config::kWeatherKeepSeconds) {
+            return false;
+        }
+        for (int hours : config::kUtcOffsets) {
+            if ((received + hours * 3600) / 86400 != (time(clock) + hours * 3600) / 86400) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    const char* name() const
+    {
+        if (storm) return "STORM";
+        if (snow) return "SNOW";
+        if (rain) return "RAIN";
+        if (wind) return "WINDY";
+        if (clouds) return "CLOUDY";
+        if (clear) return isDay ? "SUNNY" : "CLEAR";
+        return now < kColdBelow ? "COLD" : now >= kHotFrom ? "HOT" : "MILD";
     }
 };
 
-constexpr Weather kTestWeathers[] = {
-    //                                              clear  clouds rain   snow   wind   storm
-    {"SUNNY", 24, {17, 24, 22, 16},                 true,  false, false, false, false, false},
-    {"HOT", 35, {27, 35, 32, 26},                   true,  false, false, false, false, false},
-    {"MILD", 19, {13, 19, 17, 12},                  false, false, false, false, false, false},
-    {"CLOUDY", 15, {11, 15, 14, 10},                false, true,  false, false, false, false},
-    {"WINDY", 14, {12, 14, 13, 9},                  false, false, false, false, true,  false},
-    {"RAIN", 16, {13, 16, 15, 12},                  false, false, true,  false, false, false},
-    {"STORM", 18, {17, 18, 16, 13},                 false, false, true,  false, true,  true},
-    {"COLD", 5, {1, 5, 3, -1},                      false, false, false, false, false, false},
-    {"COLD RAIN", 6, {4, 6, 5, 2},                  false, false, true,  false, false, false},
-    {"SNOW", -3, {-6, -3, -4, -8},                  false, false, false, true,  false, false},
-};
-constexpr int kTestWeatherCount = sizeof(kTestWeathers) / sizeof(kTestWeathers[0]);
+constexpr int kMostWeatherMoods = 9;
 
-constexpr int kColdBelow = 12;
-constexpr int kHotFrom = 28;
-constexpr int kMostWeatherMoods = 8;
-
-// What falls from the sky shows most of the time. The temperature's own faces come in between.
+// The first of storm, snow, rain, wind, clouds and clear shows most of the time. The others and
+// the temperature's own faces come in between.
 inline int weatherMoods(const Weather& weather, Mood (&moods)[kMostWeatherMoods])
 {
     int count = 0;
     const auto add = [&](Expression face, int weight) {
         moods[count++] = {face, static_cast<uint8_t>(weight)};
     };
-    if (weather.storm) add(Expression::Stormy, 6);
-    if (weather.rain) add(Expression::Rainy, weather.storm ? 3 : 6);
-    if (weather.snow) add(Expression::Snowy, 6);
-    if (weather.wind) add(Expression::Windy, weather.storm ? 2 : 5);
-    if (weather.clouds) add(Expression::Cloudy, 5);
+    const auto addSky = [&](Expression face, int alone) { add(face, count == 0 ? alone : 2); };
+    if (weather.storm) addSky(Expression::Stormy, 6);
+    if (weather.snow) addSky(Expression::Snowy, 6);
+    if (weather.rain) addSky(Expression::Rainy, 6);
+    if (weather.wind) addSky(Expression::Windy, 5);
+    if (weather.clouds) addSky(Expression::Cloudy, 5);
+    if (weather.clear) addSky(weather.isDay ? Expression::Sunny : Expression::Moonlit, 5);
+    const bool plain = count == 0;
     if (weather.now < kColdBelow) {
         add(Expression::Cold, 2);
         add(Expression::Cosy, 2);
     } else if (weather.now >= kHotFrom) {
         add(Expression::Sweating, 2);
         add(Expression::Melting, 2);
-        if (weather.clear) add(Expression::Sunny, 2);
-    } else if (weather.clear) {
-        add(Expression::Sunny, 4);
-        add(Expression::Happy, 1);
-        add(Expression::Relaxed, 1);
-    } else if (count == 0) {
-        add(Expression::Idle, 3);
+    } else if (plain || weather.clear) {
+        add(Expression::Idle, plain ? 3 : 1);
         add(Expression::Happy, 1);
         add(Expression::Relaxed, 1);
     } else if (count == 1) {

@@ -402,6 +402,24 @@ void drawFaceExtras(Canvas& c, Expression expression, uint32_t elapsed, int cx, 
             break;
         }
 
+        case Expression::Moonlit: {
+            const float bob = sinf(t * 0.9f) * 2.0f;
+            pen.circle(106, -58 + bob, 19, kAmber);
+            pen.circle(97, -64 + bob, 16, kBackground);  // Leaves a crescent
+            static const int8_t kStars[][2] = {{-112, -62}, {-72, -76}, {-14, -70},
+                                               {44, -78},   {-124, -8}, {122, 10}};
+            for (int i = 0; i < 6; ++i) {
+                // Each one twinkles at its own pace
+                const float life = cycle(t, 2.0f + 2.0f * scatter(i + 7), scatter(i + 30));
+                const float r = 2.0f + 4.0f * sinf(life * kPi);
+                const float px = kStars[i][0];
+                const float py = kStars[i][1];
+                pen.rect(px - r, py - 1, 2 * r, 2, kText);
+                pen.rect(px - 1, py - r, 2, 2 * r, kText);
+            }
+            break;
+        }
+
         // ---- Focus and breaks ----
 
         case Expression::Reading: {

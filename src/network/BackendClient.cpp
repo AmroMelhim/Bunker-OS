@@ -154,6 +154,8 @@ ServerCheck BackendClient::check(const NetworkConfig& server, const Stop& stop)
     result.features.controls = json["controls"] | false;
     result.features.media = json["media"] | false;
     result.features.lyrics = json["lyrics"] | false;
+    result.features.weather = json["weather"] | false;
+    result.features.homeControl = json["home_control"] | false;
     if (!(json["assistant_voice"] | false)) {
         result.error = AssistantError::ServerStarting;
     }
@@ -261,6 +263,7 @@ AssistantError BackendClient::waitForAnswer(const NetworkConfig& server, const c
         const bool done = strcmp(state, "done") == 0;
         if (done || strcmp(state, "failed") == 0) {
             toPlainText(json["answer"] | "", answer.text, sizeof(answer.text));
+            answer.triedHome = !json["timings"]["home_seconds"].isNull();
             speech = done && (json["audio_seconds"] | 0.0f) > 0.0f;
             if (done) {
                 return AssistantError::None;
