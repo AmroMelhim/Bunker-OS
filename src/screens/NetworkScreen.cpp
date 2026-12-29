@@ -31,7 +31,6 @@ void NetworkScreen::render(Canvas& c)
         ui::text(c, "open the serial monitor and type", 160, 100, ui::Font::Small, kText,
                  ui::Align::Centre);
         ui::text(c, "setup", 160, 124, ui::Font::Title, kOrange, ui::Align::Centre);
-        ui::footer(c, "BACK", nullptr, nullptr);
         return;
     }
 
@@ -70,5 +69,4 @@ void NetworkScreen::render(Canvas& c)
     const float seconds = os().assistant.lastAnswerSeconds();
     snprintf(value, sizeof(value), seconds > 0.0f ? "%.1f seconds" : "-", seconds);
     row("Last answer took", value, kText);
-    ui::footer(c, "BACK", nullptr, "TRY AGAIN");
 }

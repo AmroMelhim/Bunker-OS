@@ -43,9 +43,8 @@ void DiagnosticsScreen::render(Canvas& c)
 {
     ui::statusBar(c, "DIAGNOSTICS");
     for (int i = 0; i < kTestCount; ++i) {
-        ui::listRow(c, i, i == _list.selected(), kTests[i], ">");
+        ui::listRow(c, ui::kBarList, i, i == _list.selected(), kTests[i], ">");
     }
-    ui::footer(c, "BACK", "OPEN", nullptr);
 }
 
 // ---- Controls ----
@@ -89,7 +88,6 @@ void ControlsTestScreen::render(Canvas& c)
     ui::text(c, "KNOB TURN", 12, 125, ui::Font::Body, kTextDim);
     ui::text(c, _knob == 0 ? "0" : knob, 160, 131, ui::Font::Huge, kOrange, ui::Align::Centre);
     ui::text(c, "right +  left -", 308, 125, ui::Font::Small, kTextMuted, ui::Align::Right);
-    ui::footer(c, "HOLD TO LEAVE", nullptr, nullptr);
 }
 
 // ---- Microphone ----
@@ -133,7 +131,6 @@ void MicrophoneTestScreen::render(Canvas& c)
     if (audio.activity == AudioActivity::Idle && audio.lastError != nullptr) {
         ui::text(c, audio.lastError, 160, 112, ui::Font::Body, kRed, ui::Align::Centre);
     }
-    ui::footer(c, "BACK", nullptr, nullptr);
 }
 
 // ---- Speaker ----
@@ -164,7 +161,6 @@ void SpeakerTestScreen::render(Canvas& c)
     ui::volumeBar(c, 110, 54, 200, 16);
     ui::text(c, "Test tone: 440 Hz, 1 kHz, 2 kHz", 160, 110, ui::Font::Small, kTextDim,
              ui::Align::Centre);
-    ui::footer(c, "BACK", "PLAY TONE", nullptr);
 }
 
 // ---- Record and play ----
@@ -245,7 +241,6 @@ void RecordingTestScreen::render(Canvas& c)
         ui::text(c, "Hold orange, talk, then release.", 160, 141, ui::Font::Small, kTextDim,
                  ui::Align::Centre);
     }
-    ui::footer(c, "BACK", nullptr, _samples > 0 && !recording ? "REPLAY" : nullptr);
 }
 
 // ---- Face ----
@@ -276,7 +271,6 @@ void FaceTestScreen::render(Canvas& c)
 {
     ui::statusBar(c, expressionName(static_cast<Expression>(_index)));
     os().face.draw(c, 160, _small ? 76 : 72, _small ? 0.5f : 1.0f, kBackground);
-    ui::footer(c, "BACK", "TURN TO CHANGE", _small ? "LARGE" : "SMALL");
 }
 
 // ---- System info ----
@@ -309,5 +303,4 @@ void SystemInfoScreen::render(Canvas& c)
              power.batteryIsPlaceholder() ? " (placeholder)" : "");
     row("Battery", value, power.batteryIsPlaceholder() ? kTextMuted : kText);
     row("Charging", "See the board's red LED", kTextMuted);
-    ui::footer(c, "BACK", nullptr, nullptr);
 }

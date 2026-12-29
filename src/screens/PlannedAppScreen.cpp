@@ -4,16 +4,11 @@
 
 using namespace theme;
 
-void PlannedAppScreen::onEnter() { os().face.react(Expression::Confused, 3000); }
-
 void PlannedAppScreen::render(Canvas& c)
 {
-    ui::statusBar(c, _app.name);
-    os().face.draw(c, 60, 62, 0.52f, kBackground);
-    ui::text(c, "NOT BUILT YET", 128, 58, ui::Font::Title, kText);
-    char phase[24];
-    snprintf(phase, sizeof(phase), "PLANNED: PHASE %d", _app.plannedPhase);
-    ui::text(c, phase, 128, 82, ui::Font::Body, kOrange);
-    ui::text(c, _app.summary, 160, 122, ui::Font::Small, kTextDim, ui::Align::Centre);
-    ui::footer(c, "BACK", nullptr, nullptr);
+    os().face.draw(c, 160, 58, 0.8f, kBackground);
+    ui::text(c, _app.name, 160, 126, ui::Font::Title, kOrange, ui::Align::Centre);
+    char text[64];
+    snprintf(text, sizeof(text), "Not built yet. %s", _app.summary);
+    ui::text(c, text, 160, 148, ui::Font::Small, kTextDim, ui::Align::Centre, 312);
 }

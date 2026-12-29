@@ -21,6 +21,11 @@ public:
     {
         return !_voice.isOpen() && !_alert.visible() && _stack.back()->showsFace();
     }
+    // The face that the open screen wants
+    Expression mood() const
+    {
+        return _voice.isOpen() || _alert.visible() ? Expression::Count : _stack.back()->face();
+    }
     int depth() const { return static_cast<int>(_stack.size()); }
 
     void showVolume(int step = 0);

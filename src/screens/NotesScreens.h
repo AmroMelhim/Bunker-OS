@@ -8,6 +8,7 @@ class NotesScreen : public Screen {
 public:
     bool onInput(InputEvent event) override;
     void render(Canvas& c) override;
+    Expression face() const override { return Expression::Writing; }
 
 private:
     ui::ListState _list;  // Row 0 is the new note or draft, then the notes, newest first

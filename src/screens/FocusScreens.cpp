@@ -1,13 +1,11 @@
 #include "screens/FocusScreens.h"
 
 #include "core/System.h"
+#include "face/Moods.h"
 
 using namespace theme;
 
 namespace {
-
-enum Row { kSession, kTimer, kStopwatch, kBreak, kLongBreak, kRowCount };
-const char* const kLabels[kRowCount] = {"FOCUS", "TIMER", "STOPWATCH", "BREAK", "LONG BREAK"};
 
 const char* phaseName(FocusPhase phase)
 {
@@ -26,104 +24,6 @@ void clockValue(char* out, size_t size, ClockState state, uint32_t seconds, cons
 }
 
 }  // namespace
-
-// ---- List ----
-
-bool FocusScreen::onInput(InputEvent event)
-{
-    const bool turn = event == InputEvent::EncoderLeft || event == InputEvent::EncoderRight;
-    if (_editing) {
-        if (turn) {
-            Settings values = os().settings.get();
-            uint8_t& minutes = _list.selected() == kBreak ? values.focus.breakMinutes
-                                                          : values.focus.longBreakMinutes;
-            minutes = focus_steps::next(focus_steps::kBreakMinutes, minutes,
-                                        event == InputEvent::EncoderRight);
-            os().applySettings(values);
-            os().sound(Tone::Move);
-            return true;
-        }
-        if (event == InputEvent::ConfirmPressed || event == InputEvent::BackPressed) {
-            _editing = false;
-            os().sound(event == InputEvent::BackPressed ? Tone::Back : Tone::Select);
-            return true;
-        }
-        return false;
-    }
-    if (turn) {
-        if (_list.move(event == InputEvent::EncoderRight ? 1 : -1, kRowCount)) {
-            os().sound(Tone::Move);
-        }
-        return true;
-    }
-    if (event != InputEvent::ConfirmPressed) {
-        return false;
-    }
-    os().sound(Tone::Select);
-    if (_list.selected() >= kBreak) {
-        _editing = true;
-    } else {
-        os().screens.push(std::unique_ptr<Screen>(
-            new ClockScreen(static_cast<ClockScreen::Kind>(_list.selected()))));
-    }
-    return true;
-}
-
-void FocusScreen::update(uint32_t)
-{
-    // Redraw as soon as any of the clocks shows a new second. Clocks can tick at the same moment.
-    const FocusTimers& timers = os().timers;
-    const uint32_t shown = timers.session().shownSeconds() * 31 +
-                           timers.timer().shownSeconds() * 1009 +
-                           timers.stopwatch().elapsed() / 1000 * 50021;
-    if (shown != _shown) {
-        _shown = shown;
-        os().screens.invalidate();
-    }
-}
-
-void FocusScreen::render(Canvas& c)
-{
-    const FocusTimers& timers = os().timers;
-    const FocusLengths& lengths = os().settings.get().focus;
-    ui::statusBar(c, "FOCUS");
-    for (int row = 0; row < kRowCount; ++row) {
-        const bool selected = row == _list.selected();
-        const char* label = kLabels[row];
-        char value[20] = "";
-        char idle[12];
-        switch (row) {
-            case kSession:
-                label = phaseName(timers.phase());
-                snprintf(idle, sizeof(idle), "%u MIN",
-                         static_cast<unsigned>(timers.session().length() / 60000));
-                clockValue(value, sizeof(value), timers.session().state(),
-                           timers.session().shownSeconds(), idle);
-                break;
-            case kTimer:
-                snprintf(idle, sizeof(idle), "%u:%02u", lengths.timerSeconds / 60u,
-                         lengths.timerSeconds % 60u);
-                clockValue(value, sizeof(value), timers.timer().state(),
-                           timers.timer().shownSeconds(), idle);
-                break;
-            case kStopwatch:
-                clockValue(value, sizeof(value), timers.stopwatch().state(),
-                           timers.stopwatch().elapsed() / 1000, "0:00");
-                break;
-            default:
-                label = row == kBreak ? "BREAK LENGTH" : "LONG BREAK";
-                snprintf(value, sizeof(value), selected && _editing ? "< %u MIN >" : "%u MIN",
-                         row == kBreak ? lengths.breakMinutes : lengths.longBreakMinutes);
-                break;
-        }
-        ui::listRow(c, row, selected, label, value);
-    }
-    ui::footer(c, "BACK",
-               _editing                       ? "TURN, THEN PRESS"
-               : _list.selected() >= kBreak ? "CHANGE"
-                                            : "OPEN",
-               nullptr);
-}
 
 // ---- Clock ----
 
@@ -150,38 +50,6 @@ void ClockScreen::toggle()
         case Kind::Session: timers.toggleSession(); break;
         case Kind::Timer: timers.toggleTimer(); break;
         case Kind::Stopwatch: timers.toggleStopwatch(); break;
-    }
-}
-
-// Resetting needs a pause first, so one stray press can't throw away a running session.
-const char* ClockScreen::greenLabel() const
-{
-    const FocusTimers& timers = os().timers;
-    if (_kind == Kind::Session && timers.phase() != FocusPhase::Focus) {
-        return "SKIP BREAK";
-    }
-    if (state() == ClockState::Paused) {
-        return "RESET";
-    }
-    if (_kind == Kind::Session && state() == ClockState::Ready && timers.completed() > 0) {
-        return "SESSION 1";
-    }
-    return nullptr;
-}
-
-void ClockScreen::green()
-{
-    FocusTimers& timers = os().timers;
-    if (_kind == Kind::Timer) {
-        timers.resetTimer();
-    } else if (_kind == Kind::Stopwatch) {
-        timers.resetStopwatch();
-    } else if (timers.phase() != FocusPhase::Focus) {
-        timers.skipBreak();
-    } else if (state() == ClockState::Paused) {
-        timers.resetSession();
-    } else {
-        timers.restartRound();
     }
 }
 
@@ -217,14 +85,33 @@ bool ClockScreen::onInput(InputEvent event)
             os().sound(Tone::Select);
             return true;
         case InputEvent::ActionPressed:
-            if (greenLabel() != nullptr) {
-                green();
+            if (_kind == Kind::Session) {
+                os().sound(Tone::Select);
+                os().screens.push(std::unique_ptr<Screen>(new FocusSettingsScreen()));
+            } else if (state() == ClockState::Paused) {
+                // Resetting needs a pause first, so a stray press can't throw away a running clock.
+                if (_kind == Kind::Timer) {
+                    os().timers.resetTimer();
+                } else {
+                    os().timers.resetStopwatch();
+                }
                 os().sound(Tone::Back);
             }
             return true;
         default:
             return false;
     }
+}
+
+Expression ClockScreen::face() const
+{
+    // The session also shows them while it waits to be started.
+    const ClockState now = state();
+    if (now == ClockState::Paused || (now == ClockState::Ready && _kind != Kind::Session)) {
+        return Expression::Count;
+    }
+    const bool rest = _kind == Kind::Session && os().timers.phase() != FocusPhase::Focus;
+    return rest ? moods::resting() : moods::focusing();
 }
 
 void ClockScreen::update(uint32_t)
@@ -242,11 +129,7 @@ void ClockScreen::render(Canvas& c)
 {
     const FocusTimers& timers = os().timers;
     const ClockState now = state();
-    constexpr int kCentre = 221;  // Of the column beside the ring
-
-    ui::statusBar(c, _kind == Kind::Session ? phaseName(timers.phase())
-                     : _kind == Kind::Timer ? "TIMER"
-                                            : "STOPWATCH");
+    constexpr int kCentre = 228;  // Of the column beside the ring
 
     float from = 0.0f;
     float to = 1.0f;
@@ -256,14 +139,14 @@ void ClockScreen::render(Canvas& c)
         const Countdown& countdown = _kind == Kind::Session ? timers.session() : timers.timer();
         from = 1.0f - static_cast<float>(countdown.remaining()) / countdown.length();
     }
-    ui::ring(c, 64, 85, 56, 8, from, to, now == ClockState::Paused ? kTextMuted : kOrange);
-    os().face.draw(c, 64, 78, 0.42f, kBackground);
+    ui::ring(c, 68, 85, 66, 9, from, to, now == ClockState::Paused ? kTextMuted : kOrange);
+    os().face.draw(c, 68, 83, 0.38f, kBackground);  // What it holds stays inside the ring
 
-    ui::text(c, now == ClockState::Running  ? "RUNNING"
-                : now == ClockState::Paused ? "PAUSED"
-                                            : "READY",
-             kCentre, 46, ui::Font::Body, now == ClockState::Running ? kOrange : kTextDim,
-             ui::Align::Centre);
+    const char* title = _kind == Kind::Session ? phaseName(timers.phase())
+                        : _kind == Kind::Timer ? "TIMER"
+                                               : "STOPWATCH";
+    ui::text(c, now == ClockState::Paused ? "PAUSED" : title, kCentre, 38, ui::Font::Body,
+             now == ClockState::Running ? kOrange : kTextDim, ui::Align::Centre);
 
     char value[24];
     const unsigned shown = seconds();
@@ -288,15 +171,147 @@ void ClockScreen::render(Canvas& c)
             snprintf(value, sizeof(value), "%d session%s done", timers.completed(),
                      timers.completed() == 1 ? "" : "s");
         }
-        ui::text(c, value, kCentre, 125, ui::Font::Small, kTextDim, ui::Align::Centre);
+        ui::text(c, value, kCentre, 130, ui::Font::Small, kTextDim, ui::Align::Centre);
     }
-    if (_kind != Kind::Stopwatch && now == ClockState::Ready) {
-        ui::text(c, "Turn to change the time", kCentre, 141, ui::Font::Small, kTextMuted,
-                 ui::Align::Centre);
+}
+
+// ---- Settings ----
+
+// Resetting needs a pause first, so one stray press can't throw away a running session.
+const char* FocusSettingsScreen::sessionAction()
+{
+    const FocusTimers& timers = os().timers;
+    if (timers.phase() != FocusPhase::Focus) {
+        return "SKIP BREAK";
     }
-    ui::footer(c, "BACK",
-               now == ClockState::Running  ? "PAUSE"
-               : now == ClockState::Paused ? "RESUME"
-                                           : "START",
-               greenLabel());
+    if (timers.session().state() == ClockState::Paused) {
+        return "RESET SESSION";
+    }
+    if (timers.session().state() == ClockState::Ready && timers.completed() > 0) {
+        return "BACK TO SESSION 1";
+    }
+    return nullptr;
+}
+
+void FocusSettingsScreen::runSessionAction()
+{
+    FocusTimers& timers = os().timers;
+    if (timers.phase() != FocusPhase::Focus) {
+        timers.skipBreak();
+    } else if (timers.session().state() == ClockState::Paused) {
+        timers.resetSession();
+    } else {
+        timers.restartRound();
+    }
+}
+
+// The action comes first when there is one.
+int FocusSettingsScreen::rowAt(int place) const { return _hadAction ? place : place + 1; }
+
+uint8_t* FocusSettingsScreen::length(FocusLengths& lengths, int row)
+{
+    return row == kFocus       ? &lengths.focusMinutes
+           : row == kBreak     ? &lengths.breakMinutes
+           : row == kLongBreak ? &lengths.longBreakMinutes
+                               : nullptr;
+}
+
+bool FocusSettingsScreen::onInput(InputEvent event)
+{
+    const bool turn = event == InputEvent::EncoderLeft || event == InputEvent::EncoderRight;
+    const bool right = event == InputEvent::EncoderRight;
+    const int row = rowAt(_list.selected());
+    if (_editing) {
+        if (turn) {
+            Settings values = os().settings.get();
+            uint8_t& minutes = *length(values.focus, row);
+            minutes = focus_steps::next(
+                row == kFocus ? focus_steps::kFocusMinutes : focus_steps::kBreakMinutes, minutes, right);
+            os().applySettings(values);
+            os().sound(Tone::Move);
+            return true;
+        }
+        if (event == InputEvent::ConfirmPressed || event == InputEvent::BackPressed) {
+            _editing = false;
+            os().sound(event == InputEvent::BackPressed ? Tone::Back : Tone::Select);
+            return true;
+        }
+        return false;
+    }
+    if (turn) {
+        if (_list.move(right ? 1 : -1, _hadAction ? kRowCount : kRowCount - 1)) {
+            os().sound(Tone::Move);
+        }
+        return true;
+    }
+    if (event != InputEvent::ConfirmPressed) {
+        return false;
+    }
+    os().sound(Tone::Select);
+    if (row == kSessionAction) {
+        if (sessionAction() != nullptr) {
+            runSessionAction();
+        }
+        os().screens.pop();
+    } else if (row == kTimer || row == kStopwatch) {
+        os().screens.push(std::unique_ptr<Screen>(new ClockScreen(
+            row == kTimer ? ClockScreen::Kind::Timer : ClockScreen::Kind::Stopwatch)));
+    } else {
+        _editing = true;
+    }
+    return true;
+}
+
+void FocusSettingsScreen::update(uint32_t)
+{
+    // The first row can come and go when a clock finishes. The selection stays on its row.
+    const bool action = sessionAction() != nullptr;
+    if (action != _hadAction) {
+        const int row = rowAt(_list.selected());
+        _hadAction = action;
+        const int place = max(0, action ? row : row - 1);
+        while (_list.selected() != place && _list.move(place > _list.selected() ? 1 : -1, kRowCount)) {
+        }
+        os().screens.invalidate();
+    }
+    // Redraw as soon as a clock shows a new second. Clocks can tick at the same moment.
+    const FocusTimers& timers = os().timers;
+    const uint32_t shown = timers.timer().shownSeconds() * 1009 +
+                           timers.stopwatch().elapsed() / 1000 * 50021;
+    if (shown != _shown) {
+        _shown = shown;
+        os().screens.invalidate();
+    }
+}
+
+void FocusSettingsScreen::render(Canvas& c)
+{
+    const FocusTimers& timers = os().timers;
+    FocusLengths lengths = os().settings.get().focus;
+    static const char* const kLabels[kRowCount] = {"",           "FOCUS TIME", "BREAK",
+                                                   "LONG BREAK", "TIMER",      "STOPWATCH"};
+    const int rows = _hadAction ? kRowCount : kRowCount - 1;
+    for (int place = 0; place < rows; ++place) {
+        const int row = rowAt(place);
+        const bool selected = place == _list.selected();
+        const char* label = kLabels[row];
+        char value[20] = "";
+        char idle[12];
+        if (row == kSessionAction) {
+            const char* action = sessionAction();
+            label = action != nullptr ? action : "";
+        } else if (row == kTimer) {
+            snprintf(idle, sizeof(idle), "%u:%02u", lengths.timerSeconds / 60u,
+                     lengths.timerSeconds % 60u);
+            clockValue(value, sizeof(value), timers.timer().state(), timers.timer().shownSeconds(),
+                       idle);
+        } else if (row == kStopwatch) {
+            clockValue(value, sizeof(value), timers.stopwatch().state(),
+                       timers.stopwatch().elapsed() / 1000, "0:00");
+        } else {
+            snprintf(value, sizeof(value), selected && _editing ? "< %u MIN >" : "%u MIN",
+                     *length(lengths, row));
+        }
+        ui::listRow(c, ui::kFullList, place, selected, label, value);
+    }
 }

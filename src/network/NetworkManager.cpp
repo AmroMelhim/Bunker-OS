@@ -301,6 +301,7 @@ void NetworkManager::checkServer(uint32_t now)
     {
         Lock lock(_lock);
         first = result.error == AssistantError::None && !_status.serverChecked;
+        _status.serverCheckedAt = _checkedAt;
         _status.serverChecked = _status.serverChecked || result.error == AssistantError::None;
         if (result.features.known) {
             _status.features = result.features;

@@ -9,6 +9,7 @@ class ConfirmScreen : public Screen {
 public:
     ConfirmScreen(const char* question, const char* detail, std::function<void()> onConfirm)
         : _question(question), _detail(detail), _onConfirm(std::move(onConfirm)) {}
+    Expression face() const override { return Expression::Suspicious; }
     bool onInput(InputEvent event) override;
     void render(Canvas& c) override;
 

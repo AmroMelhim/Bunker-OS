@@ -21,6 +21,8 @@ bool SettingsManager::begin()
             constrain(store.getUChar("bright", _values.brightness), config::kMinBrightness, 100);
         _values.idleMotion = store.getBool("motion", _values.idleMotion);
         _values.sleepMinutes = store.getUChar("sleep", _values.sleepMinutes);
+        _values.lyrics = store.getBool("lyrics", _values.lyrics);
+        store.getString("acmode", _values.acMode, sizeof(_values.acMode));
         using namespace focus_steps;
         FocusLengths& focus = _values.focus;
         focus.focusMinutes =
@@ -62,6 +64,8 @@ void SettingsManager::flush()
     if (_values.brightness != _saved.brightness) store.putUChar("bright", _values.brightness);
     if (_values.idleMotion != _saved.idleMotion) store.putBool("motion", _values.idleMotion);
     if (_values.sleepMinutes != _saved.sleepMinutes) store.putUChar("sleep", _values.sleepMinutes);
+    if (_values.lyrics != _saved.lyrics) store.putBool("lyrics", _values.lyrics);
+    if (strcmp(_values.acMode, _saved.acMode) != 0) store.putString("acmode", _values.acMode);
     const FocusLengths& focus = _values.focus;
     const FocusLengths& saved = _saved.focus;
     if (focus.focusMinutes != saved.focusMinutes) store.putUChar("focus", focus.focusMinutes);

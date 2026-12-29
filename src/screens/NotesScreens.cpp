@@ -47,9 +47,8 @@ void NotesScreen::render(Canvas& c)
     while (_list.selected() >= rows) {
         _list.move(-1, _list.selected() + 1);  // A note was deleted
     }
-    ui::statusBar(c, "NOTES");
-    const int first = _list.firstVisible(ui::kVisibleRows);
-    for (int i = 0; i < ui::kVisibleRows && first + i < rows; ++i) {
+    const int first = _list.firstVisible(ui::kFullList.rows);
+    for (int i = 0; i < ui::kFullList.rows && first + i < rows; ++i) {
         const int row = first + i;
         char label[24];
         char value[12] = "+";
@@ -63,18 +62,18 @@ void NotesScreen::render(Canvas& c)
             snprintf(label, sizeof(label), "NOTE %u", note.id);
             formatLength(value, sizeof(value), note);
         }
-        ui::listRow(c, i, row == _list.selected(), label, value);
+        ui::listRow(c, ui::kFullList, i, row == _list.selected(), label, value);
     }
-    ui::scrollBar(c, first, rows);
+    ui::scrollBar(c, ui::kFullList, first, rows);
     if (store.count() == 0) {
-        ui::text(c, "Saved notes appear here.", 160, 86, ui::Font::Small, kTextMuted,
+        os().face.draw(c, 160, 84, 0.6f, kBackground);
+        ui::text(c, "Saved notes appear here.", 160, 144, ui::Font::Small, kTextMuted,
                  ui::Align::Centre);
     }
-    if (rows < ui::kVisibleRows) {
-        ui::text(c, "Notes are lost when the robot restarts.", 160, 143, ui::Font::Small,
+    if (rows < ui::kFullList.rows) {
+        ui::text(c, "Notes are lost when the robot restarts.", 160, 162, ui::Font::Small,
                  kTextMuted, ui::Align::Centre);
     }
-    ui::footer(c, "BACK", "OPEN", nullptr);
 }
 
 // ---- Recorder ----
@@ -219,41 +218,34 @@ void NoteRecorderScreen::render(Canvas& c)
     NoteSession& notes = os().notes;
     const Note& draft = notes.store().draft();
     const bool recording = notes.recording();
-    ui::statusBar(c, "NEW NOTE");
-    os().face.draw(c, 60, 56, 0.52f, kBackground);
+    os().face.draw(c, 62, 52, 0.52f, kBackground);
 
     char value[32];
     ui::text(c, recording ? "RECORDING" : _previewing ? "PLAYING" : draft.segmentCount > 0
                                                                         ? "PAUSED"
                                                                         : "HOLD ORANGE",
-             128, 44, ui::Font::Body, recording ? kRed : kOrange);
+             130, 26, ui::Font::Body, recording ? kRed : kOrange);
     ui::formatTime(value, sizeof(value), notes.draftSamples());
-    ui::text(c, value, 126, 82, ui::Font::Huge, kText);
+    ui::text(c, value, 128, 66, ui::Font::Huge, kText);
     const int count = draft.segmentCount + (recording ? 1 : 0);
     snprintf(value, sizeof(value), "%d PART%s", count, count == 1 ? "" : "S");
-    ui::text(c, value, 308, 66, ui::Font::Small, kTextDim, ui::Align::Right);
+    ui::text(c, value, 308, 50, ui::Font::Small, kTextDim, ui::Align::Right);
     char left[12];
     ui::formatTime(left, sizeof(left), notes.freeSamples());
     snprintf(value, sizeof(value), "%s LEFT", left);
-    ui::text(c, value, 308, 82, ui::Font::Small,
+    ui::text(c, value, 308, 66, ui::Font::Small,
              notes.freeSamples() < 15 * config::kSampleRate ? kRed : kTextMuted, ui::Align::Right);
 
     if (recording) {
         renderWave(c);
-        ui::footer(c, nullptr, "RELEASE TO PAUSE", nullptr);
     } else {
         renderSegments(c);
-        ui::footer(c, "BACK",
-                   draft.segmentCount == 0 ? nullptr : _previewing ? "STOP" : "PLAY PART",
-                   draft.segmentCount == 0 ? nullptr : "SAVE");
     }
     if (_asking) {
-        ui::panel(c, 30, 40, 260, 78, true);
-        ui::text(c, "SAVE THIS NOTE?", 160, 74, ui::Font::Title, kText, ui::Align::Centre);
-        ui::text(c, "Discarding can't be undone.", 160, 100, ui::Font::Small, kTextDim,
+        ui::box(c, 20, 32, 280, 106, kPanel, kOrange);
+        ui::text(c, "SAVE THIS NOTE?", 160, 78, ui::Font::Title, kText, ui::Align::Centre);
+        ui::text(c, "Discarding can't be undone.", 160, 108, ui::Font::Small, kTextDim,
                  ui::Align::Centre);
-        c.fillRect(0, kContentBottom, kWidth, kBarHeight, kBackground);
-        ui::footer(c, "GO ON", "SAVE", "DISCARD");
     }
 }
 
@@ -265,7 +257,7 @@ void NoteRecorderScreen::renderWave(Canvas& c)
     _next = (_next + 1) % kHistory;
     for (int i = 0; i < kHistory; ++i) {
         const int height = 2 + _history[(_next + i) % kHistory] * 38 / 100;
-        c.fillRect(10 + i * 5, 120 - height / 2, 3, height, kOrange);
+        c.fillRect(10 + i * 5, 124 - height / 2, 3, height, kOrange);
     }
 }
 
@@ -274,9 +266,9 @@ void NoteRecorderScreen::renderSegments(Canvas& c)
 {
     const Note& draft = os().notes.store().draft();
     if (draft.segmentCount == 0) {
-        ui::text(c, "Hold to record, release to pause.", 160, 114, ui::Font::Small, kTextDim,
+        ui::text(c, "Hold to record, release to pause.", 160, 122, ui::Font::Small, kTextDim,
                  ui::Align::Centre);
-        ui::text(c, "Hold again to add more.", 160, 132, ui::Font::Small, kTextDim,
+        ui::text(c, "Hold again to add more.", 160, 142, ui::Font::Small, kTextDim,
                  ui::Align::Centre);
         return;
     }
@@ -289,13 +281,13 @@ void NoteRecorderScreen::renderSegments(Canvas& c)
             minimum + static_cast<int>(static_cast<uint64_t>(shared) * draft.segments[i] /
                                        draft.samples);
         const bool selected = i == _selected;
-        c.fillRect(x, 100, max(2, width - 2), 18, selected ? kOrange : kPanelAlt);
+        c.fillRect(x, 104, max(2, width - 2), 18, selected ? kOrange : kPanelAlt);
         x += width;
     }
     char label[32];
     snprintf(label, sizeof(label), "Part %d of %d, %.1f s", _selected + 1, draft.segmentCount,
              static_cast<float>(draft.segments[_selected]) / config::kSampleRate);
-    ui::text(c, label, 160, 138, ui::Font::Small, kTextDim, ui::Align::Centre);
+    ui::text(c, label, 160, 146, ui::Font::Small, kTextDim, ui::Align::Centre);
 }
 
 // ---- Saved note ----
@@ -350,20 +342,19 @@ void NoteScreen::render(Canvas& c)
     const AudioSnapshot audio = os().audio.snapshot();
     char value[32];
     snprintf(value, sizeof(value), "NOTE %u", note->id);
-    ui::statusBar(c, value);
-    os().face.draw(c, 60, 56, 0.52f, kBackground);
+    ui::text(c, value, 130, 32, ui::Font::Body, kOrange);
+    os().face.draw(c, 62, 60, 0.52f, kBackground);
     formatLength(value, sizeof(value), *note);
-    ui::text(c, value, 126, 66, ui::Font::Huge, kText);
+    ui::text(c, value, 128, 76, ui::Font::Huge, kText);
     snprintf(value, sizeof(value), "%d PART%s", note->segmentCount,
              note->segmentCount == 1 ? "" : "S");
-    ui::text(c, value, 128, 86, ui::Font::Small, kTextDim);
+    ui::text(c, value, 130, 96, ui::Font::Small, kTextDim);
     const bool active = audio.activity == AudioActivity::Playing && audio.lengthSamples > 0;
-    ui::segmentedBar(c, 10, 100, 302, 10,
+    ui::segmentedBar(c, 10, 116, 302, 12,
                      active ? static_cast<int>(static_cast<uint64_t>(audio.positionSamples) * 100 /
                                                audio.lengthSamples)
                             : 0,
                      30);
     ui::text(c, note->processed ? "Simulated: not turned into text yet." : "Simulated processing...",
-             160, 134, ui::Font::Small, kTextMuted, ui::Align::Centre);
-    ui::footer(c, "BACK", active ? "STOP" : "PLAY", "DELETE");
+             160, 154, ui::Font::Small, kTextMuted, ui::Align::Centre);
 }

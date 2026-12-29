@@ -33,15 +33,16 @@ void ScreenManager::pop()
 
 void ScreenManager::goHome()
 {
-    if (_stack.size() <= 1) {
-        return;
-    }
+    const bool covered = _stack.size() > 1;
     while (_stack.size() > 1) {
         _stack.back()->onExit();
         _removed.push_back(std::move(_stack.back()));
         _stack.pop_back();
     }
-    _stack.back()->onResume();
+    _stack.back()->onHome();
+    if (covered) {
+        _stack.back()->onResume();
+    }
     _dirty = true;
 }
 
@@ -136,8 +137,8 @@ void ScreenManager::render(Canvas& c, uint32_t now)
     if (_toast[0] != '\0') {
         const int width = ui::textWidth(c, _toast, ui::Font::Body) + 24;
         const int x = (theme::kWidth - width) / 2;
-        ui::panel(c, x, 112, width, 28, true);
-        ui::text(c, _toast, theme::kWidth / 2, 131, ui::Font::Body, theme::kText,
+        ui::box(c, x, 128, width, 30, theme::kOrange, theme::kBackground);
+        ui::text(c, _toast, theme::kWidth / 2, 147, ui::Font::Body, theme::kBackground,
                  ui::Align::Centre);
     }
 }

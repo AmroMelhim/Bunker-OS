@@ -93,19 +93,15 @@ void AlertOverlay::render(Canvas& c)
     if (_alert == FocusAlert::FocusDone) {
         title = "FOCUS DONE";
         snprintf(detail, sizeof(detail), "Time for a %u minute break.", minutes);
-        ui::footer(c, "LATER", "BREAK", "SKIP BREAK");
     } else if (_alert == FocusAlert::BreakDone) {
         title = "BREAK OVER";
         snprintf(detail, sizeof(detail), "Ready for session %d of %d, %u min?",
                  timers.sessionNumber(), FocusTimers::kSessionsPerRound, minutes);
-        ui::footer(c, "LATER", "START FOCUS", nullptr);
     } else {
         title = "TIME'S UP";
         snprintf(detail, sizeof(detail), "Your timer has finished.");
-        ui::footer(c, "STOP", nullptr, "+1 MIN");
     }
-    os().face.draw(c, 160, 50, 0.8f, kBackground);
-    ui::text(c, title, 160, 120, ui::Font::Title, kOrange, ui::Align::Centre);
-    ui::text(c, detail, 160, 139, ui::Font::Small, kText, ui::Align::Centre);
-    ui::battery(c);
+    os().face.draw(c, 160, 60, 0.9f, kBackground);
+    ui::text(c, title, 160, 134, ui::Font::Title, kOrange, ui::Align::Centre);
+    ui::text(c, detail, 160, 156, ui::Font::Small, kText, ui::Align::Centre);
 }

@@ -37,18 +37,16 @@ Reason reasonFor(AssistantError network, DeviceError problem, bool music)
 
 }  // namespace
 
-bool deviceNotice(Canvas& c, const char* title, bool known, bool music)
+bool deviceNotice(Canvas& c, bool known, bool music)
 {
     const NetworkStatus status = os().network.status();
     const bool noWifi = !status.wifi;
     if (known && !noWifi) {
         return false;
     }
-    ui::statusBar(c, title);
     const Reason reason =
         reasonFor(noWifi ? status.problem : AssistantError::None, os().devices.problem(), music);
     ui::notice(c, reason.headline, reason.detail);
-    ui::footer(c, "BACK", nullptr, "TRY AGAIN");
     return true;
 }
 

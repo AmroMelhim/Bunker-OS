@@ -5,8 +5,10 @@
 #include "screens/FocusScreens.h"
 #include "screens/MusicScreen.h"
 #include "screens/NotesScreens.h"
+#include "screens/PlannedAppScreen.h"
 #include "screens/SettingsScreen.h"
 #include "screens/SmartHomeScreens.h"
+#include "screens/WeatherScreen.h"
 
 namespace {
 
@@ -34,14 +36,13 @@ void registerApps(AppRegistry& registry)
 {
     using ui::Icon;
     static const AppInfo kApps[] = {
-        {"assistant", "ASSISTANT", Icon::Assistant,
-         "", 0, make<AssistantScreen>, nullptr},
+        {"focus", "FOCUS", Icon::Focus, "", 0, make<FocusScreen>, nullptr},
         {"smart_home", "HOME", Icon::Home, "", 0, make<SmartHomeScreen>, homeHidden},
         {"music", "MUSIC", Icon::Music, "", 0, make<MusicScreen>, musicHidden},
         {"notes", "NOTES", Icon::Notes, "", 0, make<NotesScreen>, nullptr},
         {"calendar", "CALENDAR", Icon::Calendar, "Today's events and reminders.", 4, nullptr, nullptr},
-        {"weather", "WEATHER", Icon::Weather, "Current weather and forecast.", 4, nullptr, nullptr},
-        {"focus", "FOCUS", Icon::Focus, "", 0, make<FocusScreen>, nullptr},
+        {"weather", "WEATHER", Icon::Weather, "", 0, make<WeatherScreen>, nullptr},
+        {"assistant", "ASSISTANT", Icon::Assistant, "", 0, make<AssistantScreen>, nullptr},
         {"homelab", "HOMELAB", Icon::Server, "Server and service status.", 4, nullptr, nullptr},
         {"tasks", "TASKS", Icon::Tasks, "Your to-do list.", 4, nullptr, nullptr},
         {"notifications", "ALERTS", Icon::Bell, "Notification history.", 4, nullptr, nullptr},
@@ -50,4 +51,19 @@ void registerApps(AppRegistry& registry)
     for (const AppInfo& app : kApps) {
         registry.add(app);
     }
+}
+
+const AppInfo* AppRegistry::find(const char* id) const
+{
+    for (const AppInfo& app : _apps) {
+        if (strcmp(app.id, id) == 0) {
+            return &app;
+        }
+    }
+    return nullptr;
+}
+
+std::unique_ptr<Screen> AppInfo::open() const
+{
+    return available() ? create() : std::unique_ptr<Screen>(new PlannedAppScreen(*this));
 }

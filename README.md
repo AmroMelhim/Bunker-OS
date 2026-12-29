@@ -2,17 +2,19 @@
 
 Firmware for UNIT 3-BD (Bunker Droid), a desktop companion robot built on the LILYGO T-Display-S3.
 
-Version 0.6.0 has the core of the operating system:
+Version 0.7.5 has the core of the operating system:
 
-- Animated face with 15 expressions that reacts to what the robot is doing
+- Home slideshow of the main apps, turned with the knob
+- Animated face with 45 expressions that reacts to what the robot is doing, and to the weather, the music and your focus sessions
 - App launcher, settings and hardware diagnostics
 - Global speaker volume, sounds and saved settings
 - Hold-to-talk voice assistant that answers through a backend on your home server
 - Wi-Fi, set up over USB
 - Home: a lamp, a bulb and an air conditioner with timers, through the same server
-- Music: the song on your speaker, playback control and lyrics that follow it
+- Music: the song on your speaker, playback and volume control, and lyrics that follow it
 - Voice notes recorded in several takes
 - Focus sessions with breaks, a timer and a stopwatch
+- Weather: faces and a small table for today, with built-in test weather until the server has the real one
 
 The assistant, Home and Music need the Bunker backend on the same network; everything else works without it. The assistant speaks and shows English only. Notes are not turned into text yet, and they are lost when the robot restarts. The other apps are not built; their launcher tiles say so.
 
@@ -80,25 +82,49 @@ The connection to the server is plain HTTP, so keep it inside your home network.
 
 | Control | Action |
 |---|---|
-| Turn the knob | Move the selection. On the home screen, change the volume |
-| Press the knob | Select. On the home screen, open the apps menu |
+| Turn the knob | Move the selection. At home, change the slide |
+| Press the knob | Confirm. On a slide, open its app. On the face, show the status page or hide it. On Focus, also start or pause |
 | Hold the knob | Speaker volume, from any screen |
-| Red | Back. While the volume bar is open, mute or unmute |
-| Hold red | Home |
-| Green | The action shown at the bottom right. On the home screen, switch between the face and the status page |
+| Red | Back or cancel. On a slide, return to the face |
+| Hold red | Home, to the face |
+| Green | The menu, from any slide. In an app, its special action, listed below |
 | Hold orange | Talk to the assistant for up to 10 seconds, from almost any screen. Release to send |
+
+The buttons mean the same everywhere, so the screens don't explain them. Only the menu and the settings have a top bar, with Wi-Fi and battery.
+
+| Screen | Green |
+|---|---|
+| Any slide | The menu |
+| Volume bar | Mute or unmute |
+| Home opened, on the bulb | Brightness and warmth |
+| Home opened, on the AC | Temperature, mode, fan and timers |
+| AC page | Cancel the running timers |
+| Focus opened | Lengths of sessions and breaks, the timer and the stopwatch |
+| Timer and stopwatch | Reset, while paused |
+| Music, lyrics without times | Switch the knob between scrolling and the controls |
+| Voice note | Save. When asked whether to save, discard |
+
+## Status page
+
+Press the knob on the face to see at a glance if something is wrong: the uptime or the running clock, Wi-Fi, the server, USB and the battery. Problems are red, and the line above the boxes names the first one to fix. The battery shows no percentage until one is fitted and USB is unplugged, because the board can't measure it otherwise.
+
+## Slides
+
+The slides form a circle with the face in the middle. Turning right shows Home, Weather, Calendar, Notes, Focus and Music, and then the face again. Turning left goes the other way, so Music and Focus are the first two on that side. The Focus slide shows the clock itself: a press opens the app and starts or pauses in one go. The face is the assistant waiting for you, and it amuses itself in the meantime. During a focus session it works along with you, and it rests in the breaks. All other apps are in the menu.
 
 While the assistant is open, red cancels at any point, green repeats the reply, and orange starts over. An answer can take up to 30 seconds, or longer while the server loads its AI model. If Wi-Fi or the server is missing, the robot says so when you press orange.
 
 In a voice note, hold orange to record a part, release to pause, and hold again to add another. The knob picks a part and plays it. Green saves. Red asks whether to save or discard. Holding red goes home and keeps the note as a draft. All notes together can hold 3 minutes.
 
-In Home, press the knob to switch the lamp or the bulb. For brightness, warmth and everything on the AC page, press, turn to choose, and press again to send. Nothing is sent before that second press, and red puts the old value back. The bulb can't report its brightness and warmth, so the robot shows the last ones it sent, or NOT KNOWN after a restart. A new value shows at once; if the server or the device refuses it, the old one returns with a message. On the AC page, green cancels the running timers, and pressing the knob on TIMER sets a new one of up to 24 hours.
+In Home, press the knob to switch the lamp, the bulb or the AC. The AC comes back on in the mode it had last. For brightness, warmth and everything on the AC page, press, turn to choose, and press again to send. Nothing is sent before that second press, and red puts the old value back. The bulb can't report its brightness and warmth, so the robot shows the last ones it sent, or NOT KNOWN after a restart. A new value shows at once; if the server or the device refuses it, the old one returns with a message. Pressing the knob on TIMER sets a new one of up to 24 hours.
 
-In Music, turn the knob to choose previous, play or next, and press it. Timed lyrics follow the song. Lyrics without times can be scrolled: green switches the knob between scrolling and the buttons. If lines come early or late, change `kLyricsOffsetMs` in `include/config/AppConfig.h`. The fonts have only English letters: accents are left out, and lyrics in other scripts, such as Arabic or Hebrew, can't be shown.
+In Music, the controls disappear after a few seconds. Turn or press the knob to bring them back, then choose previous, play, next, lyrics or volume and press. Lyrics fill the whole screen; the song's name shows only with the controls. Timed lyrics follow the song, and lyrics without times move along at an even pace. The volume button opens a bar for your speaker: turn to change it, and press or red to close it. The server doesn't report the speaker's volume, so until the robot has set it once the bar shows a question mark and starts low, at `kMusicVolumeGuess`. If lines come early or late, change `kLyricsOffsetMs` in `include/config/AppConfig.h`. The fonts have only English letters: accents are left out, and lyrics in other scripts, such as Arabic or Hebrew, can't be shown.
+
+In Weather, turn the knob for another test weather and press it for another face. The test weathers and the rules for the faces are in `src/services/Weather.h`.
 
 Home and Music ask the server for news only while they are open. A feature that is switched off on the server is hidden, and so is its tile.
 
-In Focus, the focus session, the timer and the stopwatch run independently and keep running in other apps. Turn the knob to set the time and press it to start or pause. Green resets a paused clock. A break follows each focus session, and a long break follows every fourth one. When a clock finishes, the robot chimes for up to a minute and shows an alert over any screen; during a recording or an assistant reply the alert waits. The lengths are saved, but running clocks are lost when the robot restarts.
+Focus opens on the session with the lengths you set last, ready to start. The focus session, the timer and the stopwatch run independently and keep running in other apps. Turn the knob to set the time and press it to start or pause. A break follows each focus session, and a long break follows every fourth one. When a clock finishes, the robot chimes for up to a minute and shows an alert over any screen; during a recording or an assistant reply the alert waits. The lengths are saved, but running clocks are lost when the robot restarts.
 
 To test the microphone and speaker with your own voice, open Settings > Diagnostics > Record + play.
 

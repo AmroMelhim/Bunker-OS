@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "face/FaceExtras.h"
 #include "ui/Theme.h"
 
 namespace {
@@ -19,22 +20,58 @@ float clamp01(float value) { return value < 0.0f ? 0.0f : value > 1.0f ? 1.0f : 
 // True once "at" has been reached, also when millis() wraps around.
 bool reached(uint32_t now, uint32_t at) { return static_cast<int32_t>(now - at) >= 0; }
 
-uint16_t blend(uint16_t over, uint16_t under, float alpha)
+struct Antic {
+    Expression face;
+    uint16_t ms;
+};
+constexpr Antic kAntics[] = {
+    {Expression::CrossEyed, 2600}, {Expression::Wink, 1500},       {Expression::Pondering, 7000},
+    {Expression::Derp, 3000},      {Expression::Whistling, 5000},  {Expression::Dizzy, 3200},
+    {Expression::EyeRoll, 2100},   {Expression::Love, 3200},       {Expression::Suspicious, 4200},
+    {Expression::Glitch, 1100},    {Expression::Bubblegum, 3900},  {Expression::Happy, 1800},
+};
+constexpr int kAnticCount = sizeof(kAntics) / sizeof(kAntics[0]);
+
+// Faces whose eyes are closed, hidden or moving too much for a blink
+bool blinks(Expression expression)
 {
-    const int a = static_cast<int>(alpha * 32.0f);
-    const int r = ((over >> 11) * a + (under >> 11) * (32 - a)) >> 5;
-    const int g = (((over >> 5) & 63) * a + ((under >> 5) & 63) * (32 - a)) >> 5;
-    const int b = ((over & 31) * a + (under & 31) * (32 - a)) >> 5;
-    return static_cast<uint16_t>((r << 11) | (g << 5) | b);
+    switch (expression) {
+        case Expression::Sleeping:
+        case Expression::Waking:
+        case Expression::Happy:
+        case Expression::Error:
+        case Expression::Jamming:
+        case Expression::Wink:
+        case Expression::Dizzy:
+        case Expression::EyeRoll:
+        case Expression::Love:
+        case Expression::Glitch:
+        case Expression::Snowy:  // Snow lies on them
+        case Expression::Sunny:
+        case Expression::Relaxed:
+        case Expression::Headphones:
+        case Expression::Singing:
+        case Expression::Dancing: return false;
+        default: return true;
+    }
 }
 
 }  // namespace
 
 const char* expressionName(Expression expression)
 {
-    static const char* const kNames[] = {"IDLE",     "LISTENING", "THINKING", "SPEAKING", "JAMMING",
-                                         "SLEEPING", "WAKING",    "HAPPY",    "CONFUSED", "ANNOYED",
-                                         "SURPRISED", "ERROR",    "TIRED",    "LOW BATTERY", "FOCUSED"};
+    static const char* const kNames[] = {
+        "IDLE", "LISTENING", "THINKING", "SPEAKING", "JAMMING", "SLEEPING", "WAKING", "HAPPY",
+        "CONFUSED", "ANNOYED", "SURPRISED", "ERROR", "TIRED", "LOW BATTERY", "FOCUSED",
+        "CROSS-EYED", "WINK", "PONDERING", "DERP", "WHISTLING", "DIZZY", "EYE ROLL", "LOVE",
+        "SUSPICIOUS", "GLITCH", "BUBBLEGUM",
+        "COLD", "COSY", "RAINY", "SNOWY", "SWEATING", "MELTING", "SUNNY", "CLOUDY", "WINDY",
+        "STORMY",
+        "READING", "WORKING OUT", "COFFEE", "RELAXED",
+        "HEADPHONES", "SINGING", "DANCING",
+        "PLANNING", "WRITING"};
+    static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Expression::Count),
+                  "Every expression needs a name");
     return expression < Expression::Count ? kNames[static_cast<int>(expression)] : "";
 }
 
@@ -46,6 +83,7 @@ void FaceEngine::begin(uint32_t now)
     _nextGazeAt = now + 4000;
     _nextYawnAt = now + kBoredAfterMs;
     _yawnUntil = now;
+    _anticAt = now + 6000;
     _pose = target(now, FaceInputs());
     _pose.left.h = _pose.right.h = 4.0f;
     _open = 1.0f;
@@ -78,13 +116,32 @@ Expression FaceEngine::choose(uint32_t now, const FaceInputs& inputs)
     if (inputs.speaking) return Expression::Speaking;
     if (_reaction != Expression::Count) return _reaction;
     if (!reached(now, _wakingUntil)) return Expression::Waking;
-    if (inputs.music) return Expression::Jamming;
     if (inputs.maySleep && inputs.sleepAfterMs > 0 && now - _activityAt >= inputs.sleepAfterMs) {
         return Expression::Sleeping;
     }
     if (inputs.lowBattery) return Expression::LowBattery;
-    if (inputs.focused) return Expression::Focused;
-    return Expression::Idle;
+    if (inputs.mood != Expression::Count) return inputs.mood;
+    return _antic != Expression::Count ? _antic : Expression::Idle;
+}
+
+void FaceEngine::updateAntics(uint32_t now, bool allowed)
+{
+    if (!allowed) {
+        _antic = Expression::Count;
+        _anticAt = now + random(4000, 9000);
+    } else if (reached(now, _anticAt)) {
+        if (_antic != Expression::Count) {
+            _antic = Expression::Count;
+            _anticAt = now + random(4000, 12000);
+            return;
+        }
+        const Antic* next;
+        do {
+            next = &kAntics[random(kAnticCount)];
+        } while (next->face == _lastAntic);
+        _antic = _lastAntic = next->face;
+        _anticAt = now + next->ms;
+    }
 }
 
 void FaceEngine::updateIdle(uint32_t now, bool motion)
@@ -116,7 +173,7 @@ FaceEngine::Pose FaceEngine::target(uint32_t now, const FaceInputs& inputs)
     (void)inputs;
     const float t = (now - _expressionSince) / 1000.0f;
     const Eye normal = {0, 0, 46, 50, 10, 0, 0, 0, 0, 0};
-    Pose pose = {normal, normal, 1.0f, 1.0f, 0.0f, 0.0f};
+    Pose pose = {normal, normal, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f};
     Eye& left = pose.left;
     Eye& right = pose.right;
 
@@ -249,6 +306,291 @@ FaceEngine::Pose FaceEngine::target(uint32_t now, const FaceInputs& inputs)
             pose.mouthWidth = 0.7f;
             break;
 
+        // ---- Antics ----
+
+        case Expression::CrossEyed:
+            left.x = 30.0f + sinf(t * 7.0f) * 2.0f;
+            right.x = -30.0f + sinf(t * 7.0f) * 2.0f;
+            left.w = right.w = 40.0f;
+            pose.mouthWave = 3.0f;
+            pose.mouthWidth = 0.8f;
+            break;
+
+        case Expression::Wink:
+            if (t > 0.25f && t < 1.0f) {
+                right.h = 7.0f;
+                right.r = 3.5f;
+                right.y = 5.0f;
+                left.y = -3.0f;
+            }
+            pose.mouthCurve = 9.0f;
+            break;
+
+        case Expression::Pondering:
+            left.x = right.x = 14.0f + sinf(t * 0.9f) * 3.0f;
+            left.y = right.y = -10.0f;
+            left.h = 38.0f;
+            pose.mouthWidth = 0.5f;
+            pose.mouthCurve = fmodf(t, 3.0f) < 1.5f ? 3.0f : -3.0f;
+            break;
+
+        case Expression::Derp:
+            left.w = 54.0f;
+            left.h = 62.0f;
+            left.r = 24.0f;
+            right.w = right.h = 32.0f;
+            right.y = 8.0f + sinf(t * 5.0f) * 2.0f;
+            right.x = 4.0f;
+            left.tilt = 0.1f;
+            pose.mouthCurve = 6.0f;
+            break;
+
+        case Expression::Whistling:
+            left.lid = right.lid = 0.35f;
+            left.x = right.x = -14.0f;
+            left.y = right.y = -6.0f + sinf(t * 4.0f) * 2.0f;
+            pose.mouthWidth = 0.25f;
+            pose.mouthOpen = 9.0f + 3.0f * sinf(t * 8.0f);
+            break;
+
+        case Expression::Dizzy:
+            left.cross = right.cross = 1.0f;
+            left.x = cosf(t * 8.0f) * 7.0f;
+            left.y = sinf(t * 8.0f) * 7.0f;
+            right.x = cosf(t * 8.0f + kPi) * 7.0f;
+            right.y = sinf(t * 8.0f + kPi) * 7.0f;
+            pose.mouthWave = 5.0f;
+            break;
+
+        case Expression::EyeRoll: {
+            const float angle = -kPi / 2.0f + min(t, 1.5f) / 1.5f * 2.0f * kPi;
+            left.x = right.x = cosf(angle) * 20.0f;
+            left.y = right.y = sinf(angle) * 13.0f;
+            left.lid = right.lid = 0.22f;
+            pose.mouthCurve = -4.0f;
+            pose.mouthWidth = 0.7f;
+            break;
+        }
+
+        case Expression::Love:
+            pose.mouthCurve = 9.0f;
+            break;
+
+        case Expression::Suspicious:
+            left.lid = right.lid = 0.5f;
+            left.slant = right.slant = 0.18f;
+            left.x = right.x = sinf(t * 1.9f) > 0.0f ? 20.0f : -20.0f;
+            pose.mouthWidth = 0.6f;
+            pose.mouthCurve = -2.0f;
+            break;
+
+        case Expression::Glitch: {
+            // Jumps instead of gliding; see update()
+            const uint32_t frame = (now - _expressionSince) / 90;
+            left.x = static_cast<int>(frame * 7 % 5) * 9.0f - 18.0f;
+            right.x = static_cast<int>(frame * 11 % 7) * 6.0f - 18.0f;
+            left.h = 14.0f + frame * 13 % 4 * 14.0f;
+            right.h = 14.0f + frame * 5 % 4 * 14.0f;
+            left.r = right.r = 0.0f;
+            left.w = right.w = 40.0f + frame * 3 % 3 * 10.0f;
+            pose.mouthWave = frame % 3 * 4.0f;
+            break;
+        }
+
+        case Expression::Bubblegum:
+            if (t < 2.6f) {
+                left.x = 6.0f + t * 5.0f;  // Both eyes watch it grow
+                right.x = -left.x;
+                left.y = right.y = 2.0f + t * 2.0f;
+                pose.mouth = 0.0f;
+            } else {
+                left.h = right.h = 64.0f;
+                left.r = right.r = 24.0f;
+                left.y = right.y = -5.0f;
+                pose.mouthWidth = 0.4f;
+                pose.mouthOpen = 10.0f;
+            }
+            break;
+
+        // ---- Weather ----
+
+        case Expression::Cold:
+            left.slant = right.slant = -0.35f;
+            left.lid = right.lid = 0.18f;
+            left.h = right.h = 44.0f;
+            pose.mouthWave = 4.0f;
+            pose.mouthWidth = 0.8f;
+            break;
+
+        case Expression::Cosy:
+            left.y = right.y = 6.0f;
+            left.h = right.h = 42.0f;
+            left.smile = right.smile = 0.45f;
+            left.x = right.x = sinf(t * 1.1f) * 5.0f;
+            pose.mouthCurve = 7.0f;
+            break;
+
+        case Expression::Rainy:
+            left.slant = right.slant = -0.25f;
+            left.lid = right.lid = 0.12f;
+            left.x = right.x = sinf(t * 0.9f) * 8.0f;
+            left.y = right.y = 2.0f;
+            pose.mouthCurve = -5.0f;
+            pose.mouthWidth = 0.8f;
+            break;
+
+        case Expression::Snowy:
+            pose.mouthCurve = 6.0f;
+            pose.mouthOpen = fmodf(t, 4.0f) > 2.6f ? 13.0f : 2.0f;  // Catching a flake
+            pose.mouthWidth = 0.75f;
+            break;
+
+        case Expression::Sweating:
+            left.lid = right.lid = 0.42f + 0.06f * sinf(t * 1.5f);
+            left.slant = right.slant = -0.2f;
+            left.y = right.y = 3.0f;
+            pose.mouthOpen = 11.0f + 6.0f * sinf(t * 9.0f);
+            pose.mouthWidth = 0.6f;
+            break;
+
+        case Expression::Melting:
+            left.h = 52.0f + sinf(t * 1.3f) * 5.0f;
+            right.h = 56.0f + sinf(t * 1.3f + 1.0f) * 5.0f;
+            left.r = right.r = 20.0f;
+            left.lid = right.lid = 0.3f;
+            left.tilt = 0.07f;
+            right.tilt = -0.1f;
+            left.y = 4.0f;
+            right.y = 8.0f;
+            pose.mouthWave = 3.0f + 2.0f * sinf(t * 2.0f);
+            pose.mouthCurve = -6.0f;
+            break;
+
+        case Expression::Sunny:
+            left.w = right.w = 68.0f;
+            left.h = right.h = 40.0f;
+            left.r = right.r = 13.0f;
+            left.y = right.y = 2.0f;
+            pose.mouthCurve = 9.0f;
+            break;
+
+        case Expression::Cloudy:
+            left.x = right.x = sinf(t * 0.6f) * 14.0f;  // Follows the cloud
+            left.y = right.y = -4.0f;
+            left.lid = right.lid = 0.15f;
+            pose.mouthWidth = 0.7f;
+            break;
+
+        case Expression::Windy:
+            left.lid = right.lid = 0.45f;
+            left.tilt = right.tilt = 0.08f + 0.05f * sinf(t * 5.0f);
+            left.x = right.x = 12.0f + sinf(t * 6.0f) * 4.0f;
+            pose.mouthWave = 3.0f * sinf(t * 7.0f);
+            break;
+
+        case Expression::Stormy: {
+            const bool flash = fmodf(t, 2.7f) < 0.8f;
+            left.h = right.h = flash ? 64.0f : 48.0f;
+            left.w = right.w = flash ? 50.0f : 46.0f;
+            left.r = right.r = flash ? 22.0f : 10.0f;
+            left.slant = right.slant = flash ? 0.0f : -0.3f;
+            left.lid = right.lid = flash ? 0.0f : 0.15f;
+            pose.mouthWidth = 0.6f;
+            pose.mouthOpen = flash ? 14.0f : 0.0f;
+            pose.mouthWave = flash ? 0.0f : 3.0f;
+            break;
+        }
+
+        // ---- Focus and breaks ----
+
+        case Expression::Reading:
+            // Along the line, then back to the start of the next one
+            left.w = right.w = 30.0f;
+            left.h = right.h = 32.0f;
+            left.x = right.x = -11.0f + 22.0f * min(1.0f, fmodf(t, 1.8f) / 1.6f);
+            left.y = right.y = 5.0f;
+            pose.mouth = 0.0f;
+            break;
+
+        case Expression::WorkingOut: {
+            const float effort = fabsf(sinf(t * 1.8f));
+            left.slant = right.slant = 0.4f;
+            left.lid = right.lid = 0.2f + 0.15f * effort;
+            left.smile = right.smile = 0.25f * effort;
+            pose.mouthWidth = 0.7f;
+            pose.mouthOpen = 5.0f * effort;
+            pose.mouthWave = 2.5f * effort;
+            break;
+        }
+
+        case Expression::Coffee: {
+            const float phase = fmodf(t, 5.5f);
+            const bool sip = phase > 3.1f && phase < 5.2f;
+            left.smile = right.smile = sip ? 1.0f : 0.35f;
+            left.x = right.x = sip ? 0.0f : 8.0f;
+            pose.mouthCurve = 6.0f;
+            pose.mouthWidth = 0.7f;
+            break;
+        }
+
+        case Expression::Relaxed:
+            left.smile = right.smile = 1.0f;
+            left.y = right.y = 3.0f + sinf(t * 1.5f) * 4.0f;
+            pose.mouthCurve = 6.0f;
+            pose.mouthWidth = 0.8f;
+            break;
+
+        // ---- Music ----
+
+        case Expression::Headphones: {
+            const float bob = fabsf(sinf(t * kPi * 1.6f));
+            left.y = right.y = 4.0f - bob * 9.0f;
+            left.smile = right.smile = 0.95f;
+            pose.mouthCurve = 7.0f;
+            break;
+        }
+
+        case Expression::Singing: {
+            const float voice = 0.5f + 0.5f * sinf(t * 5.0f) * sinf(t * 1.7f + 1.0f);
+            left.smile = right.smile = 0.9f;
+            left.tilt = 0.12f;
+            right.tilt = -0.12f;
+            left.y = right.y = -6.0f * voice;
+            pose.mouthWidth = 0.55f + 0.2f * voice;
+            pose.mouthOpen = 6.0f + 20.0f * voice;
+            break;
+        }
+
+        case Expression::Dancing: {
+            const float sway = sinf(t * kPi * 1.5f);
+            left.x = right.x = sway * 26.0f;
+            left.tilt = right.tilt = sway * 0.3f;
+            left.y = sway * -12.0f;
+            right.y = sway * 12.0f;
+            (sway > 0.0f ? left : right).smile = 1.0f;  // Winks to the beat
+            pose.mouthCurve = 8.0f;
+            break;
+        }
+
+        // ---- Calendar and notes ----
+
+        case Expression::Planning:
+            left.h = right.h = 42.0f;
+            left.x = right.x = sinf(t * 1.6f) * 8.0f;
+            left.y = right.y = 2.0f;
+            left.lid = right.lid = 0.2f;
+            pose.mouth = 0.0f;
+            break;
+
+        case Expression::Writing: {
+            const float line = fmodf(t, 2.8f) / 2.8f;
+            left.x = right.x = -14.0f + 28.0f * min(1.0f, line * 1.12f);
+            left.y = right.y = 3.0f;
+            left.lid = right.lid = 0.25f;
+            pose.mouthWidth = 0.45f;
+            break;
+        }
+
         case Expression::Count:
             break;
     }
@@ -260,6 +602,7 @@ void FaceEngine::update(uint32_t now, const FaceInputs& inputs)
     const float step = min<uint32_t>(now - _now, 100) / 1000.0f;
     _now = now;
 
+    updateAntics(now, inputs.antics && inputs.idleMotion);
     const Expression next = choose(now, inputs);
     if (next != _expression) {
         _expression = next;
@@ -269,10 +612,10 @@ void FaceEngine::update(uint32_t now, const FaceInputs& inputs)
 
     // Every part of the pose glides to its target, so expressions blend into each other.
     const Pose goal = target(now, inputs);
-    static_assert(sizeof(Pose) == 24 * sizeof(float), "Pose must hold only floats");
+    static_assert(sizeof(Pose) == 25 * sizeof(float), "Pose must hold only floats");
     float* value = reinterpret_cast<float*>(&_pose);
     const float* wanted = reinterpret_cast<const float*>(&goal);
-    const float follow = 1.0f - expf(-step * 13.0f);
+    const float follow = _expression == Expression::Glitch ? 1.0f : 1.0f - expf(-step * 13.0f);
     float change = 0.0f;
     for (size_t i = 0; i < sizeof(Pose) / sizeof(float); ++i) {
         const float delta = (wanted[i] - value[i]) * follow;
@@ -280,10 +623,7 @@ void FaceEngine::update(uint32_t now, const FaceInputs& inputs)
         change = max(change, fabsf(delta));
     }
 
-    const bool canBlink = _expression != Expression::Sleeping && _expression != Expression::Waking &&
-                          _expression != Expression::Happy && _expression != Expression::Error &&
-                          _expression != Expression::Jamming;
-    const float open = canBlink && reached(now, _nextBlinkAt) ? 0.0f : 1.0f;
+    const float open = blinks(_expression) && reached(now, _nextBlinkAt) ? 0.0f : 1.0f;
     const float blink = (open - _open) * (1.0f - expf(-step * 32.0f));
     _open += blink;
 
@@ -295,9 +635,10 @@ void FaceEngine::update(uint32_t now, const FaceInputs& inputs)
     }
     _level += ((audio ? level : 0.0f) - _level) * (1.0f - expf(-step * 18.0f));
 
+    // Everything after the basic faces has something moving around it.
     const bool extras = _expression == Expression::Thinking ||
                         _expression == Expression::Sleeping ||
-                        _expression == Expression::LowBattery;
+                        _expression == Expression::LowBattery || _expression > Expression::Focused;
     _moving = audio || extras || change > 0.02f || fabsf(blink) > 0.005f;
 }
 
@@ -354,7 +695,7 @@ void FaceEngine::drawEye(Canvas& c, const Eye& eye, float inner, float cx, float
             const float alpha = clamp01(0.5f - distance * scale);
             if (alpha > 0.03f) {
                 c.drawPixel(px, py, alpha > 0.97f ? theme::kOrange
-                                                  : blend(theme::kOrange, background, alpha));
+                                                  : theme::mix(theme::kOrange, background, alpha));
             }
         }
     }
@@ -362,64 +703,36 @@ void FaceEngine::drawEye(Canvas& c, const Eye& eye, float inner, float cx, float
 
 void FaceEngine::draw(Canvas& c, int cx, int cy, float scale, uint16_t background) const
 {
-    drawEye(c, _pose.left, 1.0f, cx + (_pose.left.x - kEyeSpacing) * scale,
-            cy + _pose.left.y * scale, scale, _open, background);
-    drawEye(c, _pose.right, -1.0f, cx + (_pose.right.x + kEyeSpacing) * scale,
-            cy + _pose.right.y * scale, scale, _open, background);
+    const uint32_t elapsed = _now - _expressionSince;
+    if (_expression == Expression::Cold) {
+        cx += lroundf(((elapsed / 33 * 5) % 3 - 1.0f) * 2.2f * scale);  // Shivers
+    }
+    // The hearts take the place of the eyes.
+    if (_expression != Expression::Love) {
+        drawEye(c, _pose.left, 1.0f, cx + (_pose.left.x - kEyeSpacing) * scale,
+                cy + _pose.left.y * scale, scale, _open, background);
+        drawEye(c, _pose.right, -1.0f, cx + (_pose.right.x + kEyeSpacing) * scale,
+                cy + _pose.right.y * scale, scale, _open, background);
+    }
 
     if (_pose.mouth > 0.05f) {
         const int width = max(1, static_cast<int>(lroundf(6.0f * scale * _pose.mouthWidth)));
+        const float follow = (_pose.left.x + _pose.right.x) * 0.25f;
+        const float chatter = _expression == Expression::Cold && elapsed / 90 % 2 == 0 ? -1.0f : 1.0f;
         for (int i = -4; i <= 4; ++i) {
             const float falloff = 1.0f - i * i / 20.0f;
             const float size =
                 (4.0f + (_pose.mouthOpen + _level * 0.24f) * falloff) * scale * _pose.mouth;
-            const float x = cx + (i * 8.0f * _pose.mouthWidth + _pose.left.x * 0.5f) * scale;
-            const float y = cy + (kMouthY + _pose.mouthCurve * (0.5f - i * i / 16.0f)) * scale;
+            const float wave = _pose.mouthWave * chatter * (i % 2 == 0 ? 0.5f : -0.5f);
+            const float x = cx + (i * 8.0f * _pose.mouthWidth + follow) * scale;
+            const float y =
+                cy + (kMouthY + wave + _pose.mouthCurve * (0.5f - i * i / 16.0f)) * scale;
             const int height = max(1, static_cast<int>(lroundf(size)));
             c.fillRect(lroundf(x) - width / 2, lroundf(y) - height / 2, width, height,
                        theme::kOrange);
         }
     }
-    drawExtras(c, cx, cy, scale);
-}
-
-void FaceEngine::drawExtras(Canvas& c, int cx, int cy, float scale) const
-{
-    const uint32_t elapsed = _now - _expressionSince;
-    if (_expression == Expression::Thinking) {
-        for (int i = 0; i < 3; ++i) {
-            const float pulse = 0.5f + 0.5f * sinf(elapsed * 0.006f - i * 0.9f);
-            const int radius = lroundf((2.5f + 3.0f * pulse) * scale);
-            c.fillCircle(cx + lroundf((i - 1) * 20 * scale), cy + lroundf(kMouthY * scale), radius,
-                         theme::kOrange);
-        }
-    } else if (_expression == Expression::Sleeping) {
-        // Three Zs drift up from the right eye, growing and fading
-        for (int i = 0; i < 3; ++i) {
-            const float life = fmodf(elapsed / 3600.0f + i / 3.0f, 1.0f);
-            if (elapsed < 900 + i * 1200u) {
-                continue;
-            }
-            const int size = lroundf((5.0f + 8.0f * life) * scale);
-            const int x = cx + lroundf((92.0f + 24.0f * life) * scale);
-            const int y = cy + lroundf((2.0f - 46.0f * life) * scale);
-            const uint16_t colour = blend(theme::kOrange, theme::kBackground, 1.0f - life * 0.85f);
-            const int line = max(1, static_cast<int>(lroundf(2.0f * scale)));
-            c.fillRect(x, y, size, line, colour);
-            c.fillRect(x, y + size, size, line, colour);
-            for (int k = 0; k < line; ++k) {
-                c.drawLine(x + size - 1 - k, y, x + line - 1 - k, y + size, colour);
-            }
-        }
-    } else if (_expression == Expression::LowBattery && elapsed % 1200 < 800) {
-        const int w = lroundf(30 * scale);
-        const int h = lroundf(15 * scale);
-        const int x = cx - w / 2;
-        const int y = cy - lroundf(8 * scale);
-        c.drawRect(x, y, w, h, theme::kRed);
-        c.fillRect(x + w, y + h / 3, max(1, w / 10), h / 3, theme::kRed);
-        c.fillRect(x + 2, y + 2, max(1, w / 6), h - 4, theme::kRed);
-    }
+    drawFaceExtras(c, _expression, elapsed, cx, cy, scale);
 }
 
 void FaceEngine::drawMini(Canvas& c, int cx, int cy, uint16_t background) const

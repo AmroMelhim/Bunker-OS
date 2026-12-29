@@ -34,7 +34,6 @@ public:
     // False until the first reading, and again when several in a row have failed
     bool homeKnown() const { return _homeKnown; }
     bool mediaKnown() const { return _mediaKnown; }
-    bool musicShown() const { return _watch == Watch::Media && _mediaKnown; }
     // Why the last reading failed
     DeviceError problem() const { return _problem; }
 
@@ -74,6 +73,8 @@ private:
     MediaState _media, _confirmedMedia;
     bool _homeKnown = false;
     bool _mediaKnown = false;
+    uint32_t _homeReadAt = 0;
+    uint32_t _mediaReadAt = 0;
     int _failures = 0;
     DeviceError _problem = DeviceError::None;
     DeviceError _failure = DeviceError::None;

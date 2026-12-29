@@ -1,7 +1,6 @@
 #include "screens/LauncherScreen.h"
 
 #include "core/System.h"
-#include "screens/PlannedAppScreen.h"
 #include "ui/Ui.h"
 
 using namespace theme;
@@ -13,11 +12,7 @@ constexpr int kTileWidth = 103;
 constexpr int kTileHeight = 71;
 int lastSelected = 0;  // Kept while the launcher is closed
 
-bool visible(int index)
-{
-    const AppInfo& app = os().apps.at(index);
-    return app.hidden == nullptr || !app.hidden();
-}
+bool visible(int index) { return os().apps.at(index).visible(); }
 
 // The nearest visible app from here. Settings is always visible.
 int nextVisible(int index, int step)
@@ -43,14 +38,10 @@ bool LauncherScreen::onInput(InputEvent event)
             lastSelected = _selected;
             os().sound(Tone::Move);
             return true;
-        case InputEvent::ConfirmPressed: {
-            const AppInfo& app = os().apps.at(_selected);
+        case InputEvent::ConfirmPressed:
             os().sound(Tone::Select);
-            os().screens.push(app.available()
-                                  ? app.create()
-                                  : std::unique_ptr<Screen>(new PlannedAppScreen(app)));
+            os().screens.push(os().apps.at(_selected).open());
             return true;
-        }
         default:
             return false;
     }
@@ -69,13 +60,7 @@ void LauncherScreen::render(Canvas& c)
         skip -= visible(index) ? 1 : 0;
     }
 
-    // The key hints share the top line, so the tiles get the rest of the screen.
-    const int x = ui::keyHint(c, 6, 16, ui::Key::Red, "HOME");
-    ui::keyHint(c, x + 12, 16, ui::Key::Knob, "OPEN");
-    os().face.drawMini(c, 160, 11, kBackground);
-    ui::wifi(c);
-    ui::battery(c);
-
+    ui::statusBar(c, "MENU");
     for (int i = 0; i < kPerPage; ++index) {
         if (index >= apps.count()) {
             break;
@@ -87,12 +72,15 @@ void LauncherScreen::render(Canvas& c)
         const bool selected = index == _selected;
         const int left = 2 + (i % kColumns) * (kTileWidth + 3);
         const int top = 23 + (i / kColumns) * (kTileHeight + 3);
-        ui::panel(c, left, top, kTileWidth, kTileHeight, selected);
-        ui::icon(c, app.icon, left + kTileWidth / 2, top + 28, 1.4f,
-                 app.available() || selected ? kOrange : kTextMuted,
-                 selected ? kSelection : kPanel);
+        const uint16_t fill = selected ? kOrange : kPanel;
+        ui::box(c, left, top, kTileWidth, kTileHeight, fill, fill);
+        // The selected icon hops
+        const int hop = selected && millis() / 400 % 2 == 0 ? 2 : 0;
+        ui::icon(c, app.icon, left + kTileWidth / 2, top + 28 - hop, 1.4f,
+                 selected ? kBackground : app.available() ? kOrange : kTextMuted, fill);
         ui::text(c, app.name, left + kTileWidth / 2, top + 63, ui::Font::Small,
-                 selected ? kText : kTextDim, ui::Align::Centre, kTileWidth - 6);
+                 selected ? kBackground : app.available() ? kText : kTextMuted, ui::Align::Centre,
+                 kTileWidth - 6);
         ++i;
     }
 }

@@ -56,6 +56,7 @@ private:
     void drawBootLogo();
     void bootStep(const char* stage, bool ok);
     bool beginVoice();
+    void rememberAcMode();
     void updateFace(uint32_t now);
 
     int _bootStep = 0;

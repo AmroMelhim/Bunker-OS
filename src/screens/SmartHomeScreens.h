@@ -8,20 +8,36 @@ class SmartHomeScreen : public Screen {
 public:
     void onEnter() override;
     void onExit() override;
-    void onPause() override { _editing = false; }
     void onResume() override { onEnter(); }
     bool onInput(InputEvent event) override;
     void render(Canvas& c) override;
+    bool animated() const override { return true; }
+
+    // The same page without a selection (-1) is a slide of the home screen.
+    static void draw(Canvas& c, int selected);
 
 private:
-    enum Row { kLamp, kBulb, kBrightness, kWarmth, kAc, kRowCount };
+    enum Box { kLamp, kBulb, kAc, kBoxCount };
 
-    static bool shown(int row);
-    void move(int step);
+    static bool shown(int box);
     void press();
+    void openOptions();
 
-    int _row = kLamp;
-    bool _editing = false;
+    int _box = kLamp;
+};
+
+// Brightness and warmth
+class BulbScreen : public Screen {
+public:
+    bool onInput(InputEvent event) override;
+    void render(Canvas& c) override;
+    bool animated() const override { return true; }
+
+private:
+    enum Item { kBrightness, kWarmth, kItemCount };
+
+    int _item = kBrightness;
+    bool _holding = false;  // The knob changes the value. Nothing is sent before the next press
     int _choice = 0;
 };
 
@@ -30,6 +46,7 @@ public:
     void onEnter() override;
     bool onInput(InputEvent event) override;
     void render(Canvas& c) override;
+    bool animated() const override { return true; }
 
 private:
     enum Item { kTemperature, kMode, kFan, kTimer, kItemCount };

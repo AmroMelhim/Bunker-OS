@@ -2,14 +2,8 @@
 // app, or the tiny eyes in the top bar) draws that same pose at its own size.
 #pragma once
 
+#include "face/Expression.h"
 #include "hardware/DisplayManager.h"
-
-enum class Expression : uint8_t {
-    Idle, Listening, Thinking, Speaking, Jamming, Sleeping, Waking, Happy, Confused, Annoyed,
-    Surprised, Error, Tired, LowBattery, Focused, Count
-};
-
-const char* expressionName(Expression expression);
 
 // What the robot is doing right now. The engine turns this into an expression, so screens and
 // services never set the face directly.
@@ -17,13 +11,13 @@ struct FaceInputs {
     bool listening = false;
     bool speaking = false;
     bool thinking = false;
-    bool music = false;
-    bool focused = false;       // A focus session is running
+    Expression mood = Expression::Count;  // What fits the open screen. Count leaves it to the robot
     bool lowBattery = false;
     bool maySleep = false;
     int levelPercent = 0;       // Microphone or speaker level
     uint32_t sleepAfterMs = 0;  // 0 never sleeps
     bool idleMotion = true;     // Glances, yawns and other random movement
+    bool antics = false;        // Silly faces now and then, while the robot waits
 };
 
 class FaceEngine {
@@ -60,14 +54,15 @@ private:
         float mouthWidth;  // 1 is the normal width
         float mouthOpen;   // Extra height in the middle, in pixels
         float mouthCurve;  // Positive smiles, negative frowns
+        float mouthWave;   // Zigzag, in pixels
     };
 
     Expression choose(uint32_t now, const FaceInputs& inputs);
     Pose target(uint32_t now, const FaceInputs& inputs);
     void updateIdle(uint32_t now, bool motion);
+    void updateAntics(uint32_t now, bool allowed);
     static void drawEye(Canvas& c, const Eye& eye, float inner, float cx, float cy, float scale,
                         float open, uint16_t background);
-    void drawExtras(Canvas& c, int cx, int cy, float scale) const;
 
     Pose _pose = {};
     Expression _expression = Expression::Waking;
@@ -86,5 +81,8 @@ private:
     uint32_t _nextGazeAt = 0;
     uint32_t _nextYawnAt = 0;
     uint32_t _yawnUntil = 0;
+    Expression _antic = Expression::Count;
+    Expression _lastAntic = Expression::Count;
+    uint32_t _anticAt = 0;  // When the next one starts, or the current one ends
     bool _moving = true;
 };

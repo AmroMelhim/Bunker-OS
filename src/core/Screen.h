@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/InputManager.h"
+#include "face/Expression.h"
 #include "hardware/DisplayManager.h"
 
 class Screen {
@@ -12,6 +13,7 @@ public:
     virtual void onExit() {}    // About to be removed from the stack
     virtual void onPause() {}   // Covered by another screen
     virtual void onResume() {}  // Visible again; its state was kept
+    virtual void onHome() {}    // Red was held. Only the bottom screen gets this
 
     // Return false for anything not used. The OS then handles Back and plays the sounds.
     virtual bool onInput(InputEvent event) = 0;
@@ -24,6 +26,9 @@ public:
 
     // True when the large face is visible, which lets the robot fall asleep on this screen.
     virtual bool showsFace() const { return false; }
+
+    // The face that fits this screen now. Count leaves it to the robot's own mood.
+    virtual Expression face() const { return Expression::Count; }
 
     // True to receive the orange button instead of the global voice recorder.
     virtual bool handlesVoice() const { return false; }

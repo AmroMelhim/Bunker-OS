@@ -14,6 +14,8 @@ struct Settings {
     bool idleMotion = true;      // Glances and yawns on the home screen
     uint8_t sleepMinutes = 2;    // 0 never sleeps
     FocusLengths focus;
+    bool lyrics = false;         // In Music: the lyrics instead of the face
+    char acMode[21] = "";        // The AC's last mode other than off
 };
 
 class SettingsManager {

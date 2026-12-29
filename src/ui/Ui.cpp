@@ -98,14 +98,21 @@ void wrappedText(Canvas& c, const char* value, int cx, int y, int width, int lin
     }
 }
 
+int lineCount(Canvas& c, const char* value, int width, Font font)
+{
+    char line[64];
+    int lines = 0;
+    for (; *value != '\0'; ++lines) {
+        value = takeLine(c, value, width, font, line);
+    }
+    return lines;
+}
+
 void pagedText(Canvas& c, const char* value, int cx, int y, int width, int lineHeight,
                int linesPerPage, Font font, uint16_t colour, float progress)
 {
     char line[64];
-    int lines = 0;
-    for (const char* rest = value; *rest != '\0'; ++lines) {
-        rest = takeLine(c, rest, width, font, line);
-    }
+    const int lines = lineCount(c, value, width, font);
     const int pages = (lines + linesPerPage - 1) / linesPerPage;
     const int page = constrain(static_cast<int>(progress * pages), 0, max(pages - 1, 0));
     for (int skip = page * linesPerPage; skip > 0; --skip) {
@@ -157,17 +164,20 @@ void wifi(Canvas& c)
     const uint16_t colour = status.problem == AssistantError::None         ? kTextDim
                             : status.problem == AssistantError::Connecting ? kTextMuted
                                                                            : kRed;
-    constexpr int kX = 270;
-    constexpr int kY = 17;
-    c.fillRect(kX - 1, kY - 2, 3, 3, colour);
+    wifiSymbol(c, 270, 17, 1.0f, colour);
+}
+
+void wifiSymbol(Canvas& c, int x, int y, float scale, uint16_t colour)
+{
+    const int dot = lroundf(3.0f * scale);
+    c.fillRect(x - dot / 2, y - dot / 2 - 1, dot, dot, colour);
     // Two arcs, each a quarter circle around the dot
-    for (int y = -13; y <= 0; ++y) {
-        for (int x = -10; x <= 10; ++x) {
-            const float distance = sqrtf(static_cast<float>(x * x + y * y));
-            const bool arc = (distance >= 5.5f && distance < 7.6f) ||
-                             (distance >= 10.5f && distance < 12.6f);
-            if (arc && abs(x) <= -y) {
-                c.drawPixel(kX + x, kY + y, colour);
+    const int reach = lroundf(13.0f * scale);
+    for (int dy = -reach; dy <= 0; ++dy) {
+        for (int dx = dy; dx <= -dy; ++dx) {
+            const float distance = sqrtf(static_cast<float>(dx * dx + dy * dy)) / scale;
+            if ((distance >= 5.5f && distance < 7.6f) || (distance >= 10.5f && distance < 12.6f)) {
+                c.drawPixel(x + dx, y + dy, colour);
             }
         }
     }
@@ -181,38 +191,38 @@ void statusBar(Canvas& c, const char* title)
     battery(c);
 }
 
-int keyHint(Canvas& c, int x, int baseline, Key key, const char* label)
+void box(Canvas& c, int x, int y, int w, int h, uint16_t fill, uint16_t border)
 {
-    if (key == Key::Knob) {
-        c.fillCircle(x + 4, baseline - 5, 4, kOrange);
-    } else {
-        c.fillRect(x, baseline - 9, 9, 9, key == Key::Red ? kRed : kGreen);
-    }
-    text(c, label, x + 14, baseline, Font::Small, kTextDim);
-    return x + 14 + textWidth(c, label, Font::Small);
-}
-
-void footer(Canvas& c, const char* red, const char* knob, const char* green)
-{
-    const int baseline = kContentBottom + 16;
-    if (red != nullptr) {
-        keyHint(c, 6, baseline, Key::Red, red);
-    }
-    if (knob != nullptr) {
-        keyHint(c, (kWidth - 14 - textWidth(c, knob, Font::Small)) / 2, baseline, Key::Knob, knob);
-    }
-    if (green != nullptr) {
-        c.fillRect(kWidth - 15, baseline - 9, 9, 9, kGreen);
-        text(c, green, kWidth - 20, baseline, Font::Small, kTextDim, Align::Right);
+    constexpr int kStep = 3;
+    c.fillRect(x + kStep, y, w - 2 * kStep, h, border);
+    c.fillRect(x, y + kStep, w, h - 2 * kStep, border);
+    if (fill != border) {
+        c.fillRect(x + kStep, y + 2, w - 2 * kStep, h - 4, fill);
+        c.fillRect(x + 2, y + kStep, w - 4, h - 2 * kStep, fill);
     }
 }
 
 void panel(Canvas& c, int x, int y, int w, int h, bool selected)
 {
-    c.fillRect(x, y, w, h, selected ? kSelection : kPanel);
-    c.drawRect(x, y, w, h, selected ? kOrange : kBorder);
-    if (selected) {
-        c.drawRect(x + 1, y + 1, w - 2, h - 2, kOrange);
+    box(c, x, y, w, h, selected ? kSelection : kPanel, selected ? kOrange : kPanel);
+}
+
+void brackets(Canvas& c, int x, int y, int w, int h, uint16_t colour)
+{
+    const int out = 3 + (millis() / 350 % 2);
+    constexpr int kLength = 12;
+    constexpr int kThick = 3;
+    x -= out;
+    y -= out;
+    w += 2 * out;
+    h += 2 * out;
+    for (int right = 0; right < 2; ++right) {
+        for (int bottom = 0; bottom < 2; ++bottom) {
+            c.fillRect(right ? x + w - kLength : x, bottom ? y + h - kThick : y, kLength, kThick,
+                       colour);
+            c.fillRect(right ? x + w - kThick : x, bottom ? y + h - kLength : y, kThick, kLength,
+                       colour);
+        }
     }
 }
 
@@ -325,21 +335,36 @@ void playbackIcon(Canvas& c, Playback icon, int cx, int cy, uint16_t colour)
             c.fillTriangle(cx + 6, cy - 5, cx + 6, cy + 5, cx, cy, colour);
             c.fillTriangle(cx, cy - 5, cx, cy + 5, cx - 6, cy, colour);
             break;
+        case Playback::Lyrics:
+            for (int i = 0; i < 3; ++i) {
+                c.fillRect(cx - 7, cy - 6 + i * 5, i == 1 ? 9 : 14, 2, colour);
+            }
+            break;
+        case Playback::Volume:
+            c.fillRect(cx - 8, cy - 3, 4, 6, colour);
+            c.fillTriangle(cx - 6, cy, cx, cy - 7, cx, cy + 7, colour);
+            c.fillRect(cx + 3, cy - 3, 2, 7, colour);
+            c.fillRect(cx + 7, cy - 6, 2, 13, colour);
+            break;
     }
 }
 
 void notice(Canvas& c, const char* headline, const char* detail)
 {
-    os().face.draw(c, 56, 78, 0.48f, kBackground);
-    text(c, headline, 212, 74, Font::Body, kText, Align::Centre, 212);
-    wrappedText(c, detail, 212, 95, 205, 17, 3, Font::Small, kTextDim);
+    os().face.draw(c, 160, 58, 0.8f, kBackground);
+    text(c, headline, 160, 128, Font::Body, kText, Align::Centre, 312);
+    wrappedText(c, detail, 160, 146, 312, 16, 2, Font::Small, kTextDim);
 }
 
-void toggle(Canvas& c, int x, int y, bool on)
+void toggle(Canvas& c, int x, int y, bool on, bool inverted)
 {
-    c.fillRect(x, y, 34, 15, on ? kOrange : kDeepBlack);
-    c.drawRect(x, y, 34, 15, on ? kOrange : kTextMuted);
-    c.fillRect(on ? x + 19 : x + 3, y + 3, 12, 9, on ? kDeepBlack : kTextMuted);
+    const uint16_t lit = inverted ? kBackground : on ? kOrange : kTextMuted;
+    const uint16_t dark = inverted ? kOrange : kBackground;
+    c.fillRect(x, y, 34, 15, lit);
+    if (!on) {
+        c.fillRect(x + 2, y + 2, 30, 11, dark);
+    }
+    c.fillRect(on ? x + 19 : x + 4, y + 4, 11, 7, on ? dark : lit);
 }
 
 bool ListState::move(int step, int count)
@@ -362,31 +387,29 @@ int ListState::firstVisible(int visibleRows)
     return _first;
 }
 
-int rowTop(int visibleIndex) { return kContentTop + 1 + visibleIndex * kRowHeight; }
-
-void listRow(Canvas& c, int visibleIndex, bool selected, const char* label, const char* value,
-             uint16_t valueColour)
+void listRow(Canvas& c, const ListArea& area, int visibleIndex, bool selected, const char* label,
+             const char* value, uint16_t valueColour)
 {
-    const int y = rowTop(visibleIndex);
+    const int y = area.rowTop(visibleIndex);
+    const int baseline = y + area.rowHeight / 2 + 4;
     if (selected) {
-        panel(c, 4, y, 304, kRowHeight - 1, true);
-    } else {
-        c.drawFastHLine(8, y + kRowHeight - 1, 296, kPanelAlt);
+        box(c, 3, y, 305, area.rowHeight - 2, kOrange, kOrange);
+        valueColour = kBackground;
     }
-    text(c, label, 12, y + 17, Font::Body, selected ? kText : kTextDim, Align::Left, 190);
+    text(c, label, 12, baseline, Font::Body, selected ? kBackground : kTextDim, Align::Left, 190);
     if (value != nullptr) {
-        text(c, value, 300, y + 17, Font::Body, valueColour, Align::Right);
+        text(c, value, 300, baseline, Font::Body, valueColour, Align::Right);
     }
 }
 
-void scrollBar(Canvas& c, int first, int count)
+void scrollBar(Canvas& c, const ListArea& area, int first, int count)
 {
-    if (count <= kVisibleRows) {
+    if (count <= area.rows) {
         return;
     }
-    const int height = kVisibleRows * kRowHeight - 2;
-    c.fillRect(313, rowTop(0), 3, height, kPanelAlt);
-    c.fillRect(313, rowTop(0) + height * first / count, 3, height * kVisibleRows / count, kOrange);
+    const int height = area.rows * area.rowHeight - 2;
+    c.fillRect(313, area.top, 3, height, kPanelAlt);
+    c.fillRect(313, area.top + height * first / count, 3, height * area.rows / count, kOrange);
 }
 
 namespace {

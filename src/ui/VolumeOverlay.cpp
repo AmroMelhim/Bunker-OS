@@ -39,6 +39,10 @@ void VolumeOverlay::onInput(InputEvent event)
             os().sound(Tone::Select);
             break;
         case InputEvent::BackPressed:
+            _open = false;
+            os().sound(Tone::Back);
+            break;
+        case InputEvent::ActionPressed:
             values.muted = !values.muted;
             os().applySettings(values);
             os().sound(Tone::Select);  // Heard only when the sound comes back
@@ -65,7 +69,6 @@ void VolumeOverlay::render(Canvas& c)
     constexpr int kX = 70;
     constexpr int kW = 180;
     constexpr int kH = 18;
-    c.fillRect(kX, 3, kW, kH, kBackground);
-    c.drawRect(kX, 3, kW, kH, values.muted ? kTextMuted : kOrange);
+    ui::box(c, kX, 3, kW, kH, kBackground, values.muted ? kTextMuted : kOrange);
     ui::volumeBar(c, kX + 5, 8, kW - 8, kH - 10);
 }

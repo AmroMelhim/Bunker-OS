@@ -66,9 +66,10 @@ void DeviceService::watch(Watch what)
     _failures = 0;
     _problem = DeviceError::None;
     if (what == Watch::Home) {
-        _homeKnown = false;  // Old values could be wrong by now
+        // Older values could be wrong by now
+        _homeKnown = _homeKnown && millis() - _homeReadAt < config::kReadingFreshMs;
     } else if (what == Watch::Media) {
-        _mediaKnown = false;
+        _mediaKnown = _mediaKnown && millis() - _mediaReadAt < config::kReadingFreshMs;
     }
     refresh();
 }
@@ -161,6 +162,7 @@ bool DeviceService::update()
                     _failures = 0;
                     _problem = DeviceError::None;
                     known = true;
+                    (_watch == Watch::Home ? _homeReadAt : _mediaReadAt) = millis();
                     if (_watch == Watch::Home) {
                         const Level brightness = _confirmedHome.brightness;
                         const Level warmth = _confirmedHome.warmth;

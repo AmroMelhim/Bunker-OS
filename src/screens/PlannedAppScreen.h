@@ -6,9 +6,9 @@
 class PlannedAppScreen : public Screen {
 public:
     explicit PlannedAppScreen(const AppInfo& app) : _app(app) {}
-    void onEnter() override;
     bool onInput(InputEvent) override { return false; }
     void render(Canvas& c) override;
+    Expression face() const override { return Expression::Confused; }
 
 private:
     AppInfo _app;

@@ -4,7 +4,7 @@
 #include "hardware/DisplayManager.h"
 
 // Draws the reason and returns true, or returns false when the values can be shown.
-bool deviceNotice(Canvas& c, const char* title, bool known, bool music);
+bool deviceNotice(Canvas& c, bool known, bool music);
 void retryDevices();
 // Sends a command with its sound. Says so when too many are waiting.
 struct DeviceCommand;

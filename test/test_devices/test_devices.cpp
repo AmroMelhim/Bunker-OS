@@ -5,6 +5,7 @@
 #include "network/Timestamps.h"
 #include "services/DeviceState.h"
 #include "services/Lyrics.h"
+#include "services/Weather.h"
 
 void setUp() {}
 void tearDown() {}
@@ -175,6 +176,68 @@ void test_letters_the_fonts_lack()
     TEST_ASSERT_EQUAL(3, lost);
 }
 
+void test_volume()
+{
+    MediaState media;
+    TEST_ASSERT_EQUAL_INT(-1, media.volume);
+    DeviceCommand command = make(Kind::Volume);
+    command.volume = 35;
+    command.applyTo(media);
+    TEST_ASSERT_EQUAL_INT(35, media.volume);
+}
+
+void test_ac_out_of_reach()
+{
+    AcState state = ac();
+    TEST_ASSERT_FALSE(state.known());
+    state.modes.add("off");
+    state.modes.add("cool");
+    strcpy(state.mode, "cool");
+    TEST_ASSERT_TRUE(state.known());
+    strcpy(state.mode, "unavailable");
+    TEST_ASSERT_FALSE(state.known());
+}
+
+void test_moods_do_not_repeat()
+{
+    const Mood moods[] = {{Expression::Cold, 1}, {Expression::Rainy, 3}};
+    for (uint32_t roll = 0; roll < 20; ++roll) {
+        TEST_ASSERT_TRUE(pickMood(moods, 2, roll, Expression::Cold) == Expression::Rainy);
+    }
+    TEST_ASSERT_TRUE(pickMood(moods, 1, 7, Expression::Cold) == Expression::Cold);  // Only one
+    TEST_ASSERT_TRUE(pickMood(moods, 0, 7, Expression::Cold) == Expression::Idle);
+}
+
+void test_weather_faces()
+{
+    for (const Weather& weather : kTestWeathers) {
+        Mood moods[kMostWeatherMoods];
+        const int count = weatherMoods(weather, moods);
+        TEST_ASSERT_TRUE(count >= 2 && count <= kMostWeatherMoods);
+        // An hour of it, 50 ms at a time
+        MoodCycle cycle;
+        uint32_t seed = 1;
+        int sky = 0;
+        int cold = 0;
+        constexpr int kTicks = 72000;
+        for (int i = 0; i < kTicks; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            const Expression face = cycle.at(i * 50, moods, count, 0, (seed >> 8) % 1000000);
+            sky += face == Expression::Rainy || face == Expression::Snowy ||
+                   face == Expression::Stormy || face == Expression::Windy;
+            cold += face == Expression::Cold || face == Expression::Cosy;
+        }
+        if (weather.rain || weather.snow) {
+            TEST_ASSERT_TRUE(sky > kTicks / 2);
+        }
+        if (weather.now < kColdBelow) {
+            TEST_ASSERT_TRUE(cold > kTicks / 10);
+        } else {
+            TEST_ASSERT_EQUAL_INT(0, cold);
+        }
+    }
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -186,5 +249,9 @@ int main()
     RUN_TEST(test_songs_are_told_apart);
     RUN_TEST(test_current_line);
     RUN_TEST(test_letters_the_fonts_lack);
+    RUN_TEST(test_volume);
+    RUN_TEST(test_ac_out_of_reach);
+    RUN_TEST(test_moods_do_not_repeat);
+    RUN_TEST(test_weather_faces);
     return UNITY_END();
 }

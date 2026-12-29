@@ -166,26 +166,22 @@ void VoiceOverlay::render(Canvas& c)
     using namespace theme;
     const AudioSnapshot audio = os().audio.snapshot();
     if (_phase == Phase::Listening) {
-        ui::statusBar(c, "LISTENING");
-        os().face.draw(c, 160, 63, 1.0f, kBackground);
+        os().face.draw(c, 160, 72, 1.0f, kBackground);
         char label[24];
         snprintf(label, sizeof(label), "%.1f/%us",
                  static_cast<float>(audio.positionSamples) / config::kSampleRate,
                  static_cast<unsigned>(os().voiceCapacity / config::kSampleRate));
-        ui::text(c, label, 312, 143, ui::Font::Small, kText, ui::Align::Right);
-        ui::segmentedBar(c, 8, 131, 236, 12, audio.positionSamples * 100 / os().voiceCapacity, 30,
+        ui::text(c, label, 312, 160, ui::Font::Small, kText, ui::Align::Right);
+        ui::segmentedBar(c, 8, 150, 236, 10, audio.positionSamples * 100 / os().voiceCapacity, 30,
                          kRed);
-        ui::footer(c, "CANCEL", "RELEASE TO SEND", nullptr);
     } else if (_phase == Phase::Thinking) {
-        ui::statusBar(c, "THINKING");
         const char* question = os().assistant.reply().question;
         const char* note = question[0] != '\0' ? question
                            : _timeoutMs > config::kAssistantTimeoutMs
                                ? "Loading the AI model. This can take a minute."
                                : "";
-        os().face.draw(c, 160, 58, 0.85f, kBackground);
-        ui::wrappedText(c, note, 160, 126, 300, 16, 2, ui::Font::Small, kTextDim);
-        ui::footer(c, "CANCEL", nullptr, nullptr);
+        os().face.draw(c, 160, 64, 0.95f, kBackground);
+        ui::wrappedText(c, note, 160, 142, 304, 17, 2, ui::Font::Small, kTextDim);
     } else {
         const bool speaking = _phase == Phase::Speaking;
         const float progress =
@@ -193,10 +189,8 @@ void VoiceOverlay::render(Canvas& c)
             : audio.lengthSamples > 0
                 ? static_cast<float>(audio.positionSamples) / audio.lengthSamples
                 : 0.0f;
-        ui::statusBar(c, speaking ? "SPEAKING" : "ANSWER");
-        os().face.draw(c, 160, 58, 0.85f, kBackground);
-        ui::pagedText(c, os().assistant.reply().text, 160, 126, 300, 16, 2, ui::Font::Small, kText,
+        os().face.draw(c, 160, 64, 0.95f, kBackground);
+        ui::pagedText(c, os().assistant.reply().text, 160, 142, 304, 17, 2, ui::Font::Small, kText,
                       progress);
-        ui::footer(c, "STOP", nullptr, speaking ? "REPLAY" : nullptr);
     }
 }

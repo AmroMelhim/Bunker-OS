@@ -77,6 +77,8 @@ struct AcState {
     SwitchTime offTimer;
 
     bool off() const { return strcmp(mode, "off") == 0; }
+    // False while the server can't reach the AC, which gives a mode like "unavailable"
+    bool known() const { return modes.find(mode) >= 0; }
     bool adjustable() const
     {
         return !isnan(temperature) && !isnan(lowest) && !isnan(highest) && highest > lowest &&
@@ -112,6 +114,7 @@ struct MediaState {
     float position = NAN;  // Seconds, at the moment "at"
     float duration = NAN;
     uint32_t at = 0;
+    int volume = -1;  // Of the speaker, 0 to 100. -1 until the server or the robot has set one
 
     float positionAt(uint32_t now) const
     {
@@ -129,6 +132,9 @@ struct MediaState {
     // don't jump back and forth between two lines.
     void follow(const MediaState& before)
     {
+        if (volume < 0) {
+            volume = before.volume;  // The server doesn't tell it
+        }
         if (song != before.song || !playing || !before.playing) {
             return;
         }
@@ -158,13 +164,14 @@ inline uint64_t songId(const char* title, const char* artist)
 struct DeviceCommand {
     enum class Kind : uint8_t {
         Lamp, Bulb, Brightness, Warmth, Mode, Temperature, Fan, TimerOn, TimerOff, TimerCancel,
-        Playback, Next, Previous
+        Playback, Next, Previous, Volume
     };
     Kind kind = Kind::Lamp;
     bool on = false;  // Also: resume rather than pause
     Level level = Level::Unknown;
     float temperature = 0.0f;
     int minutes = 0;
+    int volume = 0;
     char name[NameList::kNameSize] = "";
     uint32_t at = 0;  // When the button was pressed
 
@@ -207,6 +214,9 @@ struct DeviceCommand {
         if (kind == Kind::Playback && on != media.playing) {
             media.stopAt(at);
             media.playing = on;
+        }
+        if (kind == Kind::Volume) {
+            media.volume = volume;
         }
     }
 };

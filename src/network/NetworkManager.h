@@ -13,6 +13,7 @@ struct NetworkStatus {
     AssistantError problem = AssistantError::NotSetUp;
     bool wifi = false;
     bool serverChecked = false;  // False until the first answer from the server
+    uint32_t serverCheckedAt = 0;  // When the last check ended, also a failed one
     bool modelLoaded = true;
     const char* wifiProblem = nullptr;
     int signalDbm = 0;

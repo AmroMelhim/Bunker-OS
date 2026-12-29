@@ -170,6 +170,7 @@ DeviceError DeviceClient::readMedia(const NetworkConfig& server, MediaState& med
     toPlainText(artist, found.artist, sizeof(found.artist));
     found.position = number(json["position"]);
     found.duration = number(json["duration"]);
+    found.volume = json["volume"] | -1;  // Not in every version of the server
     media = found;
     return DeviceError::None;
 }
@@ -262,6 +263,10 @@ DeviceError DeviceClient::send(const NetworkConfig& server, const DeviceCommand&
         case Kind::TimerCancel:
             path = "/api/v1/home/ac/timer";
             json["action"] = "cancel";
+            break;
+        case Kind::Volume:
+            path = "/api/v1/media/control";
+            json["volume"] = command.volume;
             break;
         case Kind::Playback:
         case Kind::Next:

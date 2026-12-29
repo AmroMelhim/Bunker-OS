@@ -17,9 +17,7 @@ bool ConfirmScreen::onInput(InputEvent event)
 
 void ConfirmScreen::render(Canvas& c)
 {
-    ui::statusBar(c, "CONFIRM");
-    ui::panel(c, 20, 40, 280, 90, true);
-    ui::text(c, _question, 160, 80, ui::Font::Title, kText, ui::Align::Centre);
-    ui::text(c, _detail, 160, 108, ui::Font::Small, kTextDim, ui::Align::Centre);
-    ui::footer(c, "CANCEL", "YES", nullptr);
+    os().face.draw(c, 160, 48, 0.62f, kBackground);
+    ui::text(c, _question, 160, 118, ui::Font::Title, kOrange, ui::Align::Centre);
+    ui::text(c, _detail, 160, 144, ui::Font::Small, kText, ui::Align::Centre);
 }

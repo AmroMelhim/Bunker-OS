@@ -5,7 +5,7 @@
 
 namespace config {
 
-constexpr char kVersion[] = "0.6.0";
+constexpr char kVersion[] = "0.7.5";
 
 // Input
 constexpr uint32_t kInputPollMs = 5;
@@ -18,6 +18,8 @@ constexpr int kEncoderStepsPerEvent = 1;  // Raise to make the knob less sensiti
 constexpr uint32_t kFrameMs = 33;
 constexpr uint32_t kIdleRefreshMs = 500;
 constexpr uint32_t kToastMs = 1800;
+constexpr uint32_t kSlideMs = 220;      // From one slide of the home screen to the next
+constexpr uint32_t kSlideDotsMs = 1400;
 
 // Audio
 constexpr uint32_t kSampleRate = 16000;
@@ -39,12 +41,18 @@ constexpr uint32_t kVolumeOverlayMs = 1500;
 constexpr uint32_t kWifiRetryMs = 15000;
 constexpr uint32_t kServerCheckMs = 30000;       // While everything works
 constexpr uint32_t kServerRetryMs = 10000;       // While it doesn't
+constexpr uint32_t kStatusCheckMs = 5000;        // While the status page is open
 constexpr uint32_t kAnswerPollMs = 350;
 
 // Home and music
 constexpr uint32_t kHomePollMs = 5000;           // Only while the screen that shows it is open
 constexpr uint32_t kMediaPollMs = 3000;
 constexpr uint32_t kReadAfterCommandMs = 2000;   // Devices take a moment to follow
+constexpr uint32_t kReadingFreshMs = 10000;     // Shown at once when its screen opens again
+constexpr uint32_t kMusicControlsMs = 3500;     // Then the controls leave the screen to the face
+constexpr int kMusicVolumeStep = 5;
+constexpr uint32_t kMusicVolumeSendMs = 250;    // After the last turn, so the server gets one value
+constexpr int kMusicVolumeGuess = 20;  // Where the bar starts while the speaker's volume isn't known
 constexpr uint32_t kLyricsRetryMs = 20000;       // After the lyrics service failed
 // Moves the lyrics against the music. Raise it if the lines come too late, lower it (it may be
 // negative) if they come too early.

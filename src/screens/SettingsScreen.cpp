@@ -117,8 +117,8 @@ void SettingsScreen::render(Canvas& c)
 {
     const Settings& values = os().settings.get();
     ui::statusBar(c, "SETTINGS");
-    const int first = _list.firstVisible(ui::kVisibleRows);
-    for (int i = 0; i < ui::kVisibleRows && first + i < kRowCount; ++i) {
+    const int first = _list.firstVisible(ui::kBarList.rows);
+    for (int i = 0; i < ui::kBarList.rows && first + i < kRowCount; ++i) {
         const int row = first + i;
         const bool selected = row == _list.selected();
         char value[12] = "";
@@ -130,17 +130,18 @@ void SettingsScreen::render(Canvas& c)
         } else if (row == kNetwork || row == kDiagnostics || row == kSystemInfo) {
             snprintf(value, sizeof(value), ">");
         }
-        ui::listRow(c, i, selected, kLabels[row], value);
+        ui::listRow(c, ui::kBarList, i, selected, kLabels[row], value);
         if (row == kVolume) {
-            ui::volumeBar(c, 200, ui::rowTop(i) + 7, 102, 10);
+            c.fillRect(196, ui::kBarList.rowTop(i) + 6, 108, 15, kBackground);
+            ui::volumeBar(c, 200, ui::kBarList.rowTop(i) + 9, 102, 9);
         }
         if (row == kMute || row == kSounds || row == kMotion) {
-            ui::toggle(c, 264, ui::rowTop(i) + 5,
+            ui::toggle(c, 266, ui::kBarList.rowTop(i) + 6,
                        row == kMute     ? values.muted
                        : row == kSounds ? values.uiSounds
-                                        : values.idleMotion);
+                                        : values.idleMotion,
+                       selected);
         }
     }
-    ui::scrollBar(c, first, kRowCount);
-    ui::footer(c, "BACK", _editing ? "TURN, THEN PRESS" : "SELECT", nullptr);
+    ui::scrollBar(c, ui::kBarList, first, kRowCount);
 }

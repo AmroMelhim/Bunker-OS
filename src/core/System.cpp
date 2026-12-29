@@ -2,7 +2,7 @@
 
 #include "config/AppConfig.h"
 #include "esp_heap_caps.h"
-#include "screens/HomeScreen.h"
+#include "screens/SlideshowScreen.h"
 #include "ui/Ui.h"
 
 System& os()
@@ -39,7 +39,7 @@ void System::begin()
                   static_cast<unsigned>(ESP.getFreeHeap() / 1024), power.supplyMv());
     delay(_bootFailed ? 3000 : 350);  // A failure stays up long enough to read
 
-    screens.begin(std::unique_ptr<Screen>(new HomeScreen()));
+    screens.begin(std::unique_ptr<Screen>(new SlideshowScreen()));
     face.begin(millis());  // Home appears with closed eyes, which then open
 }
 
@@ -110,6 +110,7 @@ void System::loop()
     assistant.update(now);
     if (devices.update()) {
         screens.invalidate();
+        rememberAcMode();
     }
     const DeviceError failure = devices.takeFailure();
     if (failure != DeviceError::None) {
@@ -134,6 +135,19 @@ void System::loop()
     delay(2);
 }
 
+// So the AC can be switched on again the way it was, also after a restart.
+void System::rememberAcMode()
+{
+    const AcState& ac = devices.home().ac;
+    if (!devices.homeKnown() || ac.mode[0] == '\0' || ac.off() || ac.modes.find(ac.mode) < 0 ||
+        strcmp(ac.mode, settings.get().acMode) == 0) {
+        return;
+    }
+    Settings values = settings.get();
+    snprintf(values.acMode, sizeof(values.acMode), "%s", ac.mode);
+    settings.set(values);
+}
+
 void System::updateFace(uint32_t now)
 {
     const AudioSnapshot sound = audio.snapshot();
@@ -145,14 +159,14 @@ void System::updateFace(uint32_t now)
     if (inputs.listening || inputs.speaking || inputs.thinking) {
         face.noteActivity(now);
     }
-    inputs.music = devices.musicShown() && devices.media().playing;
-    inputs.focused = timers.focusing();
+    inputs.mood = screens.mood();
     inputs.levelPercent = sound.level.levelPercent;
     inputs.lowBattery =
         !power.batteryIsPlaceholder() && power.batteryPercent() <= config::kLowBatteryPercent;
     inputs.maySleep = screens.faceVisible();
     inputs.sleepAfterMs = values.sleepMinutes * 60000u;
     inputs.idleMotion = values.idleMotion;
+    inputs.antics = screens.faceVisible();
     face.update(now, inputs);
 
     const bool dim = face.expression() == Expression::Sleeping && screens.faceVisible();
